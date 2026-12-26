@@ -1,4 +1,4 @@
-# PCSX TV
+# ![PCSX TV — PlayStation emulator for Samsung Smart TVs](docs/assets/pcsx-tv.png)
 
 PCSX TV is a free PlayStation emulator for Samsung Smart TVs running Tizen. It uses a C# interface built with Tizen NUI and the PCSX ReARMed libretro core. The project has no ads or subscriptions.
 
