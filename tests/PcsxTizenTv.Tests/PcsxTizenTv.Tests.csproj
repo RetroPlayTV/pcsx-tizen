@@ -1,0 +1,99 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>PcsxTizenTv.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <LangVersion>11.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.10" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/TvRemoteNav.cs" Link="src/TvRemoteNav.cs" />
+    <Compile Include="../../tizen/dotnet-host/PadState.cs" Link="src/PadState.cs" />
+    <Compile Include="../../tizen/dotnet-host/LinuxDirectionRouter.cs" Link="src/LinuxDirectionRouter.cs" />
+    <Compile Include="../../tizen/dotnet-host/JoydevPortPlanner.cs" Link="src/JoydevPortPlanner.cs" />
+    <Compile Include="../../tizen/dotnet-host/PadInputTrace.cs" Link="src/PadInputTrace.cs" />
+    <Compile Include="../../tizen/dotnet-host/PadInputTelemetry.cs" Link="src/PadInputTelemetry.cs" />
+    <Compile Include="../../tizen/dotnet-host/ControllerInputMap.cs" Link="src/ControllerInputMap.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvGamePad.cs" Link="src/TvGamePad.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvUiNav.cs" Link="src/TvUiNav.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoFrameBuffer.cs" Link="src/VideoFrameBuffer.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomCueSheet.cs" Link="src/RomCueSheet.cs" />
+    <Compile Include="../../tizen/dotnet-host/RenderProfile.cs" Link="src/RenderProfile.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoCoreSettingsStore.cs" Link="src/VideoCoreSettingsStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/PsxDiscSerial.cs" Link="src/PsxDiscSerial.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomNetworkSettings.cs" Link="src/RomNetworkSettings.cs" />
+    <Compile Include="../../tizen/dotnet-host/NetBinUrlResolver.cs" Link="src/NetBinUrlResolver.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomNetDownloadProgress.cs" Link="src/RomNetDownloadProgress.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomNetMaterializer.cs" Link="src/RomNetMaterializer.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomSmartCache.cs" Link="src/RomSmartCache.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomCacheSettings.cs" Link="src/RomCacheSettings.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomStorageSpace.cs" Link="src/RomStorageSpace.cs" />
+    <Compile Include="../../tizen/dotnet-host/ExternalStorageRoots.cs" Link="src/ExternalStorageRoots.cs" />
+    <Compile Include="../../tizen/dotnet-host/FastForwardStore.cs" Link="src/FastForwardStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/AspectModeStore.cs" Link="src/AspectModeStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoPresentationState.cs" Link="src/VideoPresentationState.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoOptionIds.cs" Link="src/VideoOptionIds.cs" />
+    <Compile Include="../../tizen/dotnet-host/GameVideoProfileStore.cs" Link="src/GameVideoProfileStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/CoreSessionDefaults.cs" Link="src/CoreSessionDefaults.cs" />
+    <Compile Include="../../tizen/dotnet-host/CoreOptionMap.cs" Link="src/CoreOptionMap.cs" />
+    <Compile Include="../../tizen/dotnet-host/SettingsFile.cs" Link="src/SettingsFile.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoGeometryStore.cs" Link="src/VideoGeometryStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoViewport.cs" Link="src/VideoViewport.cs" />
+    <Compile Include="../../tizen/dotnet-host/UiLocale.cs" Link="src/UiLocale.cs" />
+    <Compile Include="../../tizen/dotnet-host/GameCoverResolver.cs" Link="src/GameCoverResolver.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvNavThrottle.cs" Link="src/TvNavThrottle.cs" />
+    <Compile Include="../../tizen/dotnet-host/CoverArtRaster.cs" Link="src/CoverArtRaster.cs" />
+    <Compile Include="../../tizen/dotnet-host/PsxCatalogMeta.cs" Link="src/PsxCatalogMeta.cs" />
+    <Compile Include="../../tizen/dotnet-host/PsxCatalogText.cs" Link="src/PsxCatalogText.cs" />
+    <Compile Include="../../tizen/dotnet-host/HostEdition.cs" Link="src/HostEdition.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomFetchPolicy.cs" Link="src/RomFetchPolicy.cs" />
+    <Compile Include="../../tizen/dotnet-host/UiStrings.cs" Link="src/UiStrings.cs" />
+    <Compile Include="../../tizen/dotnet-host/NuiScanlineFilter.cs" Link="src/NuiScanlineFilter.cs" />
+    <Compile Include="../../tizen/dotnet-host/FramePacing.cs" Link="src/FramePacing.cs" />
+    <Compile Include="../../tizen/dotnet-host/AudioBufferPolicy.cs" Link="src/AudioBufferPolicy.cs" />
+    <Compile Include="../../tizen/dotnet-host/AudioCushion.cs" Link="src/AudioCushion.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvAudioOutput.cs" Link="src/TvAudioOutput.cs" />
+    <Compile Include="../../tizen/dotnet-host/FrameskipGovernor.cs" Link="src/FrameskipGovernor.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoOutputFpsStore.cs" Link="src/VideoOutputFpsStore.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/VideoDetailFilter.cs" Link="src/VideoDetailFilter.cs" />
+    <Compile Include="../../tizen/dotnet-host/RenderProfileStore.cs" Link="src/RenderProfileStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/VideoUpscaleStore.cs" Link="src/VideoUpscaleStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvCollection.cs" Link="src/TvCollection.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Shims/GameEntry.cs;Shims/GameCoverServerMeta.cs;Shims/RomHttpCatalog.cs" />
+    <Compile Include="../../tizen/dotnet-host/RomHttpCatalog.cs" Link="src/RomHttpCatalog.cs" />
+    <Compile Include="../../tizen/dotnet-host/GameLibrary.cs" Link="src/GameLibrary.cs" />
+    <Compile Include="../../tizen/dotnet-host/GameCoverServerMeta.cs" Link="src/GameCoverServerMeta.cs" />
+    <Compile Include="../../tizen/dotnet-host/PsxCatalogClient.cs" Link="src/PsxCatalogClient.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/PictureEffects.cs" Link="src/PictureEffects.cs" />
+    <Compile Include="../../tizen/dotnet-host/PicturePipeline.cs" Link="src/PicturePipeline.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/TvFragment.cs" Link="src/TvFragment.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/VideoOptionCatalog.cs" Link="src/VideoOptionCatalog.cs" />
+    <Compile Include="../../tizen/dotnet-host/LibraryUiStore.cs" Link="src/LibraryUiStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/CoverArtLayout.cs" Link="src/CoverArtLayout.cs" />
+    <Compile Include="../../tizen/dotnet-host/LibraryEditionPages.cs" Link="src/LibraryEditionPages.cs" />
+    <Compile Include="../../tizen/dotnet-host/TvNavigation.cs" Link="src/TvNavigation.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/ControllerModes.cs" Link="src/ControllerModes.cs" />
+  </ItemGroup>
+</Project>

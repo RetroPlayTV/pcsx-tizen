@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Native C app for Samsung Tizen TV 6.5+ (PCSX TV). The PCSX ReARMed libretro core ships
+  inside the package as lib/libpcsx_rearmed_libretro.so (built by upstream
+  Makefile.libretro with TARGET=libpcsx_rearmed_libretro.so).
+  Package id is a placeholder: change before any signing/distribution.
+-->
+<manifest xmlns="http://tizen.org/ns/packages" api-version="6.5"
+          package="org.luziberto.pcsxtizen" version="0.0.2">
+    <profile name="tv-samsung"/>
+    <ui-application appid="org.luziberto.pcsxtizen" exec="pcsxtizen"
+                    type="capp" multiple="false" nodisplay="false"
+                    taskmanage="true" launch_mode="single">
+        <label>PCSX TV</label>
+        <icon>pcsxtizen.png</icon>
+    </ui-application>
+    <!--
+      Privileges intentionally empty for the skeleton. Candidates once the
+      user-supplied BIOS/disc loading gap is implemented (see
+      docs/PORTING_GAPS.md), add only what is actually used:
+        <privileges>
+          <privilege>http://tizen.org/privilege/externalstorage</privilege>  USB drives
+          <privilege>http://tizen.org/privilege/mediastorage</privilege>     internal media
+        </privileges>
+      App-private data/ (saves, user BIOS copy) needs no privilege.
+    -->
+</manifest>

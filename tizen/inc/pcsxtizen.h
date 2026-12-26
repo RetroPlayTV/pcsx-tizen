@@ -1,0 +1,4 @@
+#ifndef PCSXTIZEN_H
+#define PCSXTIZEN_H
+#define PCSXTIZEN_LOG_TAG "PCSXTIZEN"
+#endif

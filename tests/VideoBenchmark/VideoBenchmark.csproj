@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/VideoFrameBuffer.cs" Link="VideoFrameBuffer.cs" />
+    <Compile Include="../../tizen/dotnet-host/NuiScanlineFilter.cs" Link="NuiScanlineFilter.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tizen/dotnet-host/VideoDetailFilter.cs" Link="src/VideoDetailFilter.cs" />
+  </ItemGroup>
+</Project>

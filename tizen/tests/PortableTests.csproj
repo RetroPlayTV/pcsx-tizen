@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><LangVersion>10.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.10" />
+    <Compile Include="../dotnet-host/CoverArtRaster.cs" Link="CoverArtRaster.cs" />
+    <Compile Include="../dotnet-host/NetCoverCache.cs" Link="NetCoverCache.cs" />
+    <Compile Include="../dotnet-host/RomCueSheet.cs" Link="RomCueSheet.cs" />
+    <Compile Include="../dotnet-host/RomNetMaterializer.cs" Link="RomNetMaterializer.cs" />
+    <Compile Include="../dotnet-host/NetBinUrlResolver.cs" Link="NetBinUrlResolver.cs" />
+    <Compile Include="../dotnet-host/CoverArtLayout.cs" Link="CoverArtLayout.cs" />
+    <Compile Include="../dotnet-host/RomCacheSettings.cs" Link="RomCacheSettings.cs" />
+    <Compile Include="../dotnet-host/RomSmartCache.cs" Link="RomSmartCache.cs" />
+    <Compile Include="../dotnet-host/RomStorageSpace.cs" Link="RomStorageSpace.cs" />
+    <Compile Include="../dotnet-host/RomFetchPolicy.cs" Link="RomFetchPolicy.cs" />
+    <Compile Include="../dotnet-host/RomNetDownloadProgress.cs" Link="RomNetDownloadProgress.cs" />
+    <Compile Include="../dotnet-host/UiLocale.cs" Link="UiLocale.cs" />
+    <Compile Include="../dotnet-host/UiStrings.cs" Link="UiStrings.cs" />
+    <Compile Include="../dotnet-host/HostEdition.cs" Link="HostEdition.cs" />
+    <Compile Include="../dotnet-host/ExternalStorageRoots.cs" Link="ExternalStorageRoots.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns="http://tizen.org/ns/packages" api-version="9.0"
+          package="org.luziberto.pcsxtizen" version="5.0.2">
+  <profile name="tv-samsung"/>
+  <ui-application appid="org.luziberto.pcsxtizen"
+                  exec="PcsxTizenTv.dll"
+                  type="dotnet"
+                  multiple="false"
+                  nodisplay="false"
+                  taskmanage="true"
+                  launch_mode="single">
+    <label>PCSX TV</label>
+    <icon>pcsxtizen.png</icon>
+    <category name="http://tizen.org/category/game"/>
+  </ui-application>
+  <privileges>
+    <privilege>http://tizen.org/privilege/externalstorage</privilege>
+    <privilege>http://tizen.org/privilege/internet</privilege>
+    <privilege>http://tizen.org/privilege/tv.inputdevice</privilege>
+  </privileges>
+</manifest>

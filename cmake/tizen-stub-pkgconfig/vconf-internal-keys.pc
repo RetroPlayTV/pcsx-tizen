@@ -1,0 +1,6 @@
+# Samsung public SDK often omits this .pc; stubs satisfy capi-appfw-application deps.
+Name: vconf-internal-keys
+Version: 0
+Description: pkg-config stub (headers pulled via capi-appfw-application)
+Libs:
+Cflags:

@@ -1,0 +1,37 @@
+# Tizen Studio + Samsung TV 6.5 native toolchain (Ubuntu 20.04 = python3.8 + libncurses6).
+# Installer refuses root: run as UID 1000 (tizen) inside the image.
+FROM ubuntu:20.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl openjdk-17-jre-headless python3.8 libpython3.8 \
+    libncurses6 make cmake pkg-config rsync git file pciutils zip unzip \
+    acl cpio rpm2cpio bridge-utils openvpn libsdl1.2debian libv4l-0 libsm6 \
+    patchelf libpixman-1-0 libxcb-xfixes0 libxi6 libx11-xcb1 libxcb-randr0 libxcb-shape0 \
+    libxcb-icccm4 libxcb-image0 libxcb-render-util0 \
+    libkf5itemmodels5 libkf5kiowidgets5 libkchart2 \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://packages.microsoft.com/config/ubuntu/20.04/packages-microsoft-prod.deb \
+    -o /tmp/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends dotnet-sdk-8.0 \
+    && rm -rf /var/lib/apt/lists/* /tmp/packages-microsoft-prod.deb \
+    && useradd -m -u 1000 -s /bin/bash tizen
+USER tizen
+WORKDIR /home/tizen
+ARG TIZEN_CLI_URL=https://download.tizen.org/sdk/Installer/tizen-studio_6.0/web-cli_Tizen_Studio_6.0_ubuntu-64.bin
+RUN curl -fL -o /tmp/tizen.bin "$TIZEN_CLI_URL" && chmod +x /tmp/tizen.bin \
+    && /tmp/tizen.bin --accept-license --no-java-check /home/tizen/tizen-studio \
+    && rm /tmp/tizen.bin
+ENV TIZEN_STUDIO=/home/tizen/tizen-studio
+ENV PATH="/home/tizen/tizen-studio/tools/ide/bin:/home/tizen/tizen-studio/tools:${PATH}"
+ENV HOME=/home/tizen
+RUN cd /home/tizen/tizen-studio/package-manager \
+    && ./package-manager-cli.bin install --accept-license --no-java-check \
+         NativeToolchain-Gcc-9.2,MOBILE-6.5-NativeAppDevelopment-CLI
+RUN cd /home/tizen/tizen-studio/package-manager \
+    && ./package-manager-cli.bin install --accept-license --no-java-check \
+         TV-SAMSUNG-Public,TV-SAMSUNG-Extension-Tools,Certificate-Manager,cert-add-on
+RUN test -x /home/tizen/tizen-studio/tools/arm-linux-gnueabi-gcc-9.2/bin/arm-linux-gnueabi-gcc \
+    && test -d /home/tizen/tizen-studio/platforms/tizen-6.5/mobile/rootstraps/mobile-6.5-device.core
+WORKDIR /work

@@ -1,0 +1,25 @@
+<Project Sdk="Tizen.NET.Sdk/1.1.9">
+  <!-- Tizen 6.5/7 TV (QN90B): API 9 / tizen90 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>tizen90</TargetFramework>
+    <RootNamespace>PcsxTizenTv</RootNamespace>
+    <AssemblyName>PcsxTizenTv</AssemblyName>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssetTargetFallback>$(AssetTargetFallback);netstandard2.0</AssetTargetFallback>
+    <!-- We stage + tizen package via scripts/; skip SDK default-cert .tpk -->
+    <CreateTizenTpk>false</CreateTizenTpk>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="tizen-manifest.xml" />
+    <None Include="tizen-manifest.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Imazen.WebP" Version="11.0.0" />
+    <PackageReference Include="OpenTK.Tizen" Version="3.0.2" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.10" />
+    <PackageReference Include="StbImageSharp" Version="2.27.14" />
+    <PackageReference Include="Tizen.NET.TV" Version="6.6.0.5599517" />
+  </ItemGroup>
+</Project>

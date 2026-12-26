@@ -1,0 +1,5 @@
+Name: libtzplatform-config
+Version: 0
+Description: pkg-config stub for TV/mobile rootstrap gap
+Libs:
+Cflags:
