@@ -209,10 +209,13 @@ public sealed class V5Tests
     {
         foreach(int n in new[]{0,1,4,5,42})
         {
-            Assert.InRange(3,0,TvNavigation.LastTool(n));
-            Assert.True(TvNavigation.Refresh(1,3,false));
-            Assert.False(TvNavigation.Refresh(1,3,true));
-            Assert.False(TvNavigation.Refresh(0,3,false));
+            Assert.Equal(-1, TvNavigation.SettingsStep(0,-1,n));
+            Assert.Equal(-1, TvNavigation.SettingsStep(n-1,1,n));
+            Assert.Equal(n-1, TvNavigation.SettingsStep(-1,-1,n));
+            Assert.Equal(n == 0 ? -1 : 0, TvNavigation.SettingsStep(-1,1,n));
+            Assert.True(TvNavigation.Refresh(3,1,false));
+            Assert.False(TvNavigation.Refresh(3,1,true));
+            Assert.False(TvNavigation.Refresh(0,1,false));
         }
         foreach(int count in new[]{1,7,8,25,26})
         {

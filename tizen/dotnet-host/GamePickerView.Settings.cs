@@ -155,6 +155,7 @@ internal sealed partial class GamePickerView
 
     private void PaintSetting(int i, string label, bool focused)
     {
+        focused &= !BackFocused;
         var card = _optionCards[i];
         var split = label.IndexOf(" — ", StringComparison.Ordinal);
         card.Text = split < 0 ? label : label[..split];

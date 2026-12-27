@@ -91,6 +91,7 @@ internal sealed partial class GamePickerView
     private long _confirmVideoUntil;
     private const int VideoPageSize = 7;
     private int _optionRow;
+    internal bool BackFocused { get; private set; }
     private bool _editing;
     private int _editPart;
     private readonly int[] _oct = new int[4];
@@ -358,6 +359,7 @@ internal sealed partial class GamePickerView
     {
         if (ChoosingOption) { MoveRow(delta); return; }
         if (OnShelf) { ShelfMove(delta, 0); return; }
+        BackFocused = false;
         if (_page == PageVideo && (_videoCategory.HasValue || _gameVideoEditor))
         {
             _confirmVideoUntil = 0;
@@ -372,6 +374,7 @@ internal sealed partial class GamePickerView
         _videoCategory = null;
         _gameVideoEditor = false;
         _page = LibraryEditionPages.Step(_page, delta);
+        if (OnShelf) FocusGames(keepRows: true);
         _optionRow = 0;
         PaintChrome();
         AfterChromeChanged();
@@ -379,6 +382,7 @@ internal sealed partial class GamePickerView
 
     internal void ShowPage(int page)
     {
+        BackFocused = false;
         _confirmExit = false;
         _choosingLanguage = false;
         _selector = null;
@@ -403,9 +407,9 @@ internal sealed partial class GamePickerView
         AfterChromeChanged();
     }
 
-    /// <summary>Voltar: sai de sub-paginas para JOGOS. Na lista de jogos devolve false (a app trata).</summary>
     internal bool LeavePage()
     {
+        BackFocused = false;
         if (OnShelf) return ShelfBack();
         if (ChoosingOption)
         {
@@ -452,13 +456,8 @@ internal sealed partial class GamePickerView
             AfterChromeChanged();
             return true;
         }
-        if (_page == PageGames)
-            return false;
-        CancelEdit();
-        _page = PageGames;
-        _optionRow = 0;
-        PaintChrome();
-        AfterChromeChanged();
+        ShowPage(PageGames);
+        FocusGames(keepRows: true);
         return true;
     }
 
@@ -467,8 +466,7 @@ internal sealed partial class GamePickerView
         _confirmVideoUntil = 0;
         if (ChoosingOption)
         {
-            _choice = TvNavigation.Step(_choice, delta, _choices.Length);
-            PaintChrome();
+            MoveSetting(ref _choice, delta, _choices.Length);
             return;
         }
         if (OnShelf) { ShelfMove(0, delta); return; }
@@ -493,7 +491,14 @@ internal sealed partial class GamePickerView
         };
         if (count <= 0)
             return;
-        _optionRow = TvNavigation.Step(_optionRow, delta, count);
+        MoveSetting(ref _optionRow, delta, count);
+    }
+
+    private void MoveSetting(ref int row, int delta, int count)
+    {
+        int next = TvNavigation.SettingsStep(BackFocused ? -1 : row, delta, count);
+        BackFocused = next < 0;
+        if (!BackFocused) row = next;
         PaintChrome();
     }
 
@@ -530,10 +535,11 @@ internal sealed partial class GamePickerView
             }
 
             tab.Show();
-            tab.Text = tabs[i];
-            tab.BackgroundColor = i == _page ? UiTheme.RowSelected : UiTheme.Header;
-            tab.TextColor = i == _page ? UiTheme.TextPrimary : UiTheme.TextMuted;
-            tab.BorderlineWidth = i == _page ? 2f : 0f;
+            tab.Text = i == PageGames ? "←  " + UiStrings.Back : tabs[i];
+            var focused = BackFocused ? i == PageGames : i == _page;
+            tab.BackgroundColor = focused ? UiTheme.RowSelected : UiTheme.Header;
+            tab.TextColor = focused ? UiTheme.TextPrimary : UiTheme.TextMuted;
+            tab.BorderlineWidth = focused ? (BackFocused ? 5f : 2f) : 0f;
             tab.BorderlineColor = UiTheme.FocusBorder; tab.Raise();
         }
         _subtitle.Text = "";
@@ -936,6 +942,7 @@ internal sealed partial class GamePickerView
         {
             _message.Text = text;
             _noticeUntil = Environment.TickCount64 + 4500;
+            if (!LibraryUiStore.ListView) _information.Hide();
             return;
         }
         _notice = text;
@@ -1107,7 +1114,7 @@ internal sealed partial class GamePickerView
         if (force)
             foreach (var tile in _tiles) tile.Clear();
         if (!force && games.Count == _games.Count && System.Linq.Enumerable.SequenceEqual(games, _games)) { if (games.Count == 0) PaintChrome(); return; }
-        if (OnShelf && _games.Count == 0 && games.Count > 0 && !_searching && _zone == 1) _zone = 2;
+        if (OnShelf && _games.Count == 0 && games.Count > 0 && !_searching && _zone == 3) _zone = 2;
         _games = games;
         _collection.SetGames(games, keep);
         _prefetchAt = 0;
@@ -1227,7 +1234,7 @@ internal sealed partial class GamePickerView
                 _clockAt = tick + 10000;
                 _clock.Text = DateTime.Now.ToString("HH:mm");
             }
-            if (_noticeUntil != 0 && tick >= _noticeUntil) { _message.Text = ""; _noticeUntil = 0; }
+            if (_noticeUntil != 0 && tick >= _noticeUntil) { _message.Text = ""; _noticeUntil = 0; _information.Show(); }
             foreach (var tile in _tiles)
                 if (tile.Key != null && CoverArtPixmap.HasDisplayUrl(tile.Cover) && !tile.Cover.IsResourceReady())
                     CoverArtPixmap.Nudge(tile.Cover);
@@ -1239,11 +1246,16 @@ internal sealed partial class GamePickerView
             if (_collection.Index >= 0 && tick >= _prefetchAt && LibraryUiStore.CoverArtEnabled && !CoverPipeline.Busy)
             {
                 _prefetchAt = tick + 15000;
-                var start = LibraryUiStore.ListView ? _collection.Cursor : _gridStart;
-                var missing = _collection.Indices.Skip(start).Take(LibraryUiStore.ListView ? 1 : GridSize).Select(i => _games[i])
-                    .Where(g => NetCoverCache.NeedsBoxDownload(g)).ToArray();
-                if (missing.Length > 0)
-                    CoverPipeline.TryStart(missing, _ => OnCoverPrefetchDone(), automatic: true, onProgress: RepaintCoverProgress);
+                foreach (var page in _collection.CoverPages(_coverWindow.first, ShelfSize))
+                {
+                    var missing = page.Where(NetCoverCache.NeedsBoxDownload).ToArray();
+                    if (missing.Length == 0) continue;
+                    if (CoverPipeline.TryStart(missing, _ =>
+                    {
+                        OnCoverPrefetchDone();
+                        if (_prefetchAt > Environment.TickCount64 + 350) _prefetchAt = 0;
+                    }, automatic: true, onProgress: RepaintCoverProgress)) break;
+                }
             }
             return;
         }
@@ -2309,13 +2321,6 @@ internal sealed partial class GamePickerView
             Layout(size);
     }
 
-    private static string FriendlyName(string displayName)
-    {
-        if (displayName.StartsWith("usb ", StringComparison.OrdinalIgnoreCase))
-            return displayName[4..];
-        if (displayName.StartsWith("net ", StringComparison.OrdinalIgnoreCase))
-            return displayName[4..];
-        return displayName;
-    }
+    private static string FriendlyName(string displayName) => TvCollection.Title(displayName);
 
 }

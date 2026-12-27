@@ -28,7 +28,9 @@ public sealed class LibraryRefreshTests
                 using var reader = new StreamReader(stream);
                 var line = await reader.ReadLineAsync();
                 while (!string.IsNullOrEmpty(await reader.ReadLineAsync())) { }
-                var body = line!.Contains("index.json") ? json : "{}";
+                var body = line!.Contains("index.json") ? json :
+                    line.Contains("/api/covers?ids=ps1-alpha ") ?
+                    """{"games":[{"id":"ps1-alpha","cover_status":"available","covers":{"front":"img/a.png","disc":"https://example.org/b.png"}}]}""" : "{}";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
             }
         });
@@ -40,6 +42,14 @@ public sealed class LibraryRefreshTests
             json = json.Replace("]}", ",{\"title\":\"Beta\",\"cue\":\"b.chd\"}]}");
             RomHttpCatalog.RequestRefresh();
             Assert.Equal(2, GameLibrary.Scan(null).Count);
+            json = """{"cover_pages":true,"games":[{"id":"ps1-alpha","cue":"a.chd"},{"id":"ps1-beta","cue":"b.chd"}]}""";
+            RomHttpCatalog.RequestRefresh();
+            var games = GameLibrary.Scan(null);
+            RomHttpCatalog.RefreshCoverPage(games.Take(1));
+            var first = RomHttpCatalog.TryGetServerCover(games[0].Path);
+            Assert.Equal(url + "/img/a.png", first.FrontUrl);
+            Assert.Null(first.DiscUrl);
+            Assert.Equal("pending", RomHttpCatalog.TryGetServerCover(games[1].Path).Status);
             json = "{}";
             RomHttpCatalog.RequestRefresh();
             Assert.Equal(2, GameLibrary.Scan(null).Count);

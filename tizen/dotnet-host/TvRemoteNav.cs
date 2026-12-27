@@ -18,6 +18,9 @@ internal static class TvRemoteNav
     internal static bool IsHome(string? name) =>
         name is "Home" or "XF86Home" or "XF86HomePage" or "XF86HomeScreen";
 
+    internal static bool IsBlue(string? name, int code) =>
+        name is "XF86Blue" or "ColorF3Blue" || code == 406;
+
     internal static bool IsGreen(string? name, int code) =>
         name is "XF86Green" or "ColorF1Green" || code == 404;
 
@@ -27,6 +30,10 @@ internal static class TvRemoteNav
     internal static bool IsInfo(string? name, int keyCode) =>
         name is "Info" or "XF86Info" or "ButtonInfo" or "XF86Display" or "XF86ChannelList"
         || keyCode is 457 or 65367 or 10135;
+
+    internal static PickerAction MapLibrary(string? name, int keyCode) =>
+        name is "ButtonB" or "XF86Red" or "ColorF0Red" || keyCode == 403
+            ? PickerAction.Back : MapPicker(name, keyCode);
 
     internal static PickerAction MapPicker(string? name, int keyCode)
     {
@@ -61,6 +68,7 @@ internal static class TvRemoteNav
 
     private static bool IsBack(string? name, int code) =>
         name is "XF86Back" or "XF86Exit" or "Escape" or "Back" or "XF86BackSpace"
+            or "BackSpace" or "Backspace" or "XF86GoBack" or "XF86Return"
         || code is 10009 or 65438 or 65385;
 
     private static bool IsConfirm(string? name, int code) =>

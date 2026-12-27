@@ -15,6 +15,7 @@ internal static class LibraryAssets
     internal static string? HeroBackgroundPath() => ShellBackgroundPath();
 
     internal static string? BrandPath() => ResolveRes("pcsx-brand.png");
+    internal static string? WifiPath() => ResolveRes("network-wifi.png");
     internal static string? ChartPath() => ResolveRes("video-grid.png");
 
     private static string? ResolveRes(string fileName)

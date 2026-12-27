@@ -3,12 +3,84 @@ namespace PcsxTizenTv.Tests;
 public sealed class TvCollectionTests
 {
     [Fact]
+    public void Letter_navigation_uses_visible_titles_and_wraps_across_nonempty_groups()
+    {
+        var view = new TvCollection("");
+        view.SetGames(new[] { "net 007", "usb Álbum", "net Astro", "Zeta", "usb Zulu" }
+            .Select(t => new GameEntry(t, t)).ToArray(), null);
+        Assert.Equal(0, view.CurrentLetter);
+        Assert.Equal(26, view.NextLetter(0, -1));
+        view.JumpToLetter(view.NextLetter(0, 1));
+        Assert.Equal(1, view.Cursor);
+        Assert.Equal(1, view.CurrentLetter);
+        view.JumpToLetter(view.NextLetter(1, 1));
+        Assert.Equal(3, view.Cursor);
+        Assert.Equal(0, view.NextLetter(26, 1));
+        view.Search("Zulu");
+        Assert.Equal(26, view.NextLetter(26, 1));
+        Assert.False(view.HasLetter(1));
+        view.Search("Missing");
+        Assert.False(view.HasLetter(0));
+        Assert.Equal(-1, view.Index);
+    }
+
+    [Fact]
+    public void Page_arrows_flank_the_counter_and_skip_single_pages()
+    {
+        var c = new TvCollection("");
+        Assert.Equal(0, c.StepStrip(0, 1, 20));
+        c.SetGames(new[] { new GameEntry("net Zebra", "a"), new GameEntry("usb Alpha", "b") }, null);
+        Assert.Equal("b", c.Selected?.Path);
+        Assert.Equal(26, c.StepStrip(1, 1, 20));
+        Assert.Equal(1, c.StepStrip(26, 1, 20));
+        Assert.Equal(TvCollection.PreviousPage, c.StepStrip(26, 1, 1));
+        Assert.Equal(TvCollection.NextPage, c.StepStrip(TvCollection.PreviousPage, 1, 1));
+        Assert.Equal(1, c.StepStrip(TvCollection.NextPage, 1, 1));
+        Assert.Equal(TvCollection.NextPage, c.StepStrip(1, -1, 1));
+    }
+
+    [Theory]
+    [InlineData(TvNavigation.GridSize)]
+    [InlineData(TvNavigation.ListRows)]
+    public void Page_buttons_wrap_and_handle_partial_last_page(int size)
+    {
+        var c = new TvCollection("");
+        c.SetGames(Enumerable.Range(0, 1504).Select(i => new GameEntry($"G{i:D4}", i.ToString())).ToArray(), null);
+        c.TurnPage(-1, size);
+        Assert.Equal(1503 / size * size, c.Cursor);
+        c.TurnPage(1, size);
+        Assert.Equal(0, c.Cursor);
+        c.TurnPage(1, size);
+        Assert.Equal(size, c.Cursor);
+        c.TurnPage(-1, size);
+        Assert.Equal(0, c.Cursor);
+    }
+
+    [Theory]
+    [InlineData(TvNavigation.GridSize)]
+    [InlineData(TvNavigation.ListRows)]
+    public void CoverPagesFollowFilteredWindowAndStopAfterTwoLookaheads(int size)
+    {
+        var view = new TvCollection("");
+        var games = Enumerable.Range(0, 200).Select(i => new GameEntry($"Game {i:D3}", $"usb/{i}")).ToArray();
+        view.SetGames(games, null);
+        view.Search("Game 1");
+        var pages = view.CoverPages(6, size).Select(p => p.ToArray()).ToArray();
+        Assert.Equal(3, pages.Length);
+        Assert.All(pages, p => Assert.Equal(size, p.Length));
+        Assert.Equal(view.Indices.Skip(6).Take(3 * size).Select(i => games[i].Path),
+            pages.SelectMany(p => p).Select(g => g.Path));
+        Assert.Equal(2, Assert.Single(view.CoverPages(view.Indices.Length - 2, size)).Count());
+        Assert.Empty(view.CoverPages(view.Indices.Length, size));
+    }
+
+    [Fact]
     public void SavedProjectionSurvivesReorderingAndEmptyFilters()
     {
         var dir = Directory.CreateTempSubdirectory();
         try
         {
-            var games = Enumerable.Range(0, 200).Select(i => new GameEntry($"Game {i}", $"usb/{i}")).ToArray();
+            var games = Enumerable.Range(0, 200).Select(i => new GameEntry($"Game {i:D3}", $"usb/{i}")).ToArray();
             var view = new TvCollection(dir.FullName);
             view.SetGames(games, null);
             view.Move(199);
@@ -30,7 +102,7 @@ public sealed class TvCollectionTests
             view.SelectTab(0);
             view.Move(5);
             var chosen = view.Selected?.Path;
-            view.Sort();
+            view.SetGames(games, chosen);
             Assert.Equal(chosen, view.Selected?.Path);
             view.SetGames(Array.Empty<GameEntry>(), chosen);
             Assert.Null(view.Selected);

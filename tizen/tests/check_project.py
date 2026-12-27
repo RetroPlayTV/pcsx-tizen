@@ -48,16 +48,30 @@ class Checks(unittest.TestCase):
         self.assertIn('onlySelected: true',p);self.assertIn('onlySelected: false',p)
     def test_shelf_tools(self):
         shelf=read('GamePickerView.Shelf.cs')
-        def values(key):
-            return list(map(int,re.search(key+r' = new\[\] \{ ([0-9, ]+) \}',shelf)[1].split(',')))
-        xs,ws=values('toolX'),values('toolWidth')
-        for count,offset in [(4,248),(5,0)]:
-            for scale in [2/3,1,2]:
-                edge=(96+555)*scale
-                for x,w in zip(xs[:count],ws[:count]):
-                    self.assertGreater((x+offset)*scale,edge)
-                    edge=(x+w+offset)*scale
-                self.assertLessEqual(edge,1824*scale)
+        self.assertNotIn('_toolsOpen',shelf)
+        self.assertIn('row.Ellipsis = false',shelf)
+        def bounds(key):
+            match = re.search(r'Place\(_shelf, '+key+r', (\d+), \d+, (\d+),',shelf)
+            return tuple(map(int,match.groups()))
+        letters = re.search(r'Place\(_shelf, letter, (\d+) \+ i \* (\d+), \d+, (\d+),',shelf)
+        start,step,width=map(int,letters.groups())
+        controls=[]
+        controls.extend((start+i*step,width) for i in range(27))
+        controls.extend(bounds(key) for key in ['_pageUp','_position','_pageDown'])
+        self.assertIn('label.Ellipsis = false', shelf)
+        self.assertIn('_name.MultiLine = true', shelf)
+        self.assertNotIn('UiStrings.TabNet', shelf)
+        for scale in [2/3,1,2]:
+            edge=0
+            for x,w in controls:
+                self.assertGreater(int(x*scale),edge)
+                edge=int(x*scale)+int(w*scale)
+            self.assertLessEqual(edge,1824*scale)
+            for left,right,end in [(1430,1620,1824),(1252,1442,1646)]:
+                self.assertLessEqual(int(left*scale)+int(176*scale),int(right*scale))
+                self.assertLessEqual(int(right*scale)+int(204*scale),int(end*scale))
+            self.assertGreaterEqual(int(86*scale),2*30*scale*1.35)
+            self.assertGreaterEqual(int(36*scale),23*scale*1.4)
     def test_layout_arithmetic(self):
         # Exact main-library geometry formulas mirrored from Layout. Bounds only, not a rendering test.
         for w,h in [(1280,720),(1920,1080),(3840,2160),(1366,768)]:

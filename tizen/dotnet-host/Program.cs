@@ -1898,6 +1898,13 @@ internal sealed class Program : NUIApplication
             return;
         }
 
+        int letterDirection = TvNavigation.PadLetterDirection(bits, edge);
+        if (letterDirection != 0 && _picker.CanPageGames)
+        {
+            if (!_networkPreparing) _picker.StepGameLetter(letterDirection);
+            return;
+        }
+
         int pageDirection = TvNavigation.PadPageDirection(bits, edge);
         if (pageDirection != 0 && _picker.CanPageGames)
         {
@@ -2189,6 +2196,12 @@ internal sealed class Program : NUIApplication
         if (!_pickerVisible)
             return false;
 
+        if (TvRemoteNav.IsBlue(name, keyCode) && _picker?.Page == 0)
+        {
+            if (!_networkPreparing && _picker.CanPageGames) _picker.FocusAlphabet();
+            return true;
+        }
+
         int pageDirection = TvRemoteNav.LibraryPageDirection(name, keyCode);
         if (pageDirection != 0 && _picker?.CanPageGames == true)
         {
@@ -2197,7 +2210,7 @@ internal sealed class Program : NUIApplication
             return true;
         }
 
-        var action = TvRemoteNav.MapPicker(name, keyCode);
+        var action = TvRemoteNav.MapLibrary(name, keyCode);
         if (action == TvRemoteNav.PickerAction.None)
             return false;
 
@@ -2280,8 +2293,12 @@ internal sealed class Program : NUIApplication
 
     private void ActivateLibraryRow()
     {
-        if (_picker == null || _picker.IsAboutOpen)
+        if (_picker == null) return;
+        if (_picker.IsAboutOpen || _picker.BackFocused)
+        {
+            _picker.LeavePage();
             return;
+        }
         if (_picker.Page != 3 || _picker.OptionRow != 5) _clearCoverConfirmUntil = 0;
         if (_picker.Page != 4 || _picker.OptionRow != 6) _clearPartialConfirmUntil = 0;
         switch (_picker.Page)

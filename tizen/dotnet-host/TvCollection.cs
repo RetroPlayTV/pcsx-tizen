@@ -16,13 +16,73 @@ internal sealed class TvCollection
     private IReadOnlyList<GameEntry> _games = Array.Empty<GameEntry>();
     private string[] _keys = Array.Empty<string>();
     internal int[] Indices { get; private set; } = Array.Empty<int>();
+    internal const string Alphabet = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    private readonly int[] _firstByLetter = new int[Alphabet.Length];
+    private int[] _letters = Array.Empty<int>();
+    internal int CurrentLetter => Index < 0 ? 0 : _letters[Index];
+    internal bool HasLetter(int letter) => Indices.Length > 0 && _firstByLetter[letter] >= 0;
+
+    internal static string Title(string name) =>
+        name.StartsWith("usb ", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("net ", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
+
+    private static int Letter(string name)
+    {
+        var title = Title(name).TrimStart().Normalize(NormalizationForm.FormD);
+        return title.Length == 0 ? 0 : Math.Max(0, Alphabet.IndexOf(char.ToUpperInvariant(title[0])));
+    }
+
+    internal const int PreviousPage = 27, NextPage = 28;
+    internal bool CanFocus(int column, int size) => column switch
+    {
+        PreviousPage or NextPage => Indices.Length > size,
+        >= 0 and < PreviousPage => HasLetter(column),
+        _ => false
+    };
+
+    internal int StepStrip(int column, int direction, int size)
+    {
+        if (direction == 0 || Indices.Length == 0) return column;
+        do { column = TvNavigation.Step(column, Math.Sign(direction), NextPage + 1); }
+        while (!CanFocus(column, size));
+        return column;
+    }
+
+    internal void TurnPage(int direction, int size)
+    {
+        if (size <= 0 || Indices.Length <= size) return;
+        var pages = (Indices.Length + size - 1) / size;
+        Cursor = TvNavigation.Step(Cursor / size, direction, pages) * size;
+    }
+
+    internal int NextLetter(int from, int direction)
+    {
+        for (var i = 1; i <= Alphabet.Length; i++)
+        {
+            var candidate = TvNavigation.Step(from, i * direction, Alphabet.Length);
+            if (HasLetter(candidate)) return candidate;
+        }
+        return from;
+    }
+
+    internal void JumpToLetter(int letter)
+    {
+        if (HasLetter(letter)) Cursor = _firstByLetter[letter];
+    }
+
     internal int Tab { get; private set; }
     internal string Query { get; private set; } = "";
-    internal bool Alphabetical { get; private set; }
     internal int Cursor { get; private set; }
     internal int Index => Indices.Length == 0 ? -1 : Indices[Cursor];
     internal GameEntry? Selected => Index < 0 ? null : _games[Index];
     internal bool Favorite(int index) => _favorites.Contains(_keys[index]);
+
+    internal IEnumerable<IEnumerable<GameEntry>> CoverPages(int first, int size)
+    {
+        if (first < 0 || size <= 0) yield break;
+        for (var page = 0; page < 3 && first < Indices.Length; page++, first += size)
+            yield return Indices.Skip(first).Take(size).Select(i => _games[i]);
+    }
 
     internal TvCollection(string directory)
     {
@@ -65,6 +125,7 @@ internal sealed class TvCollection
     {
         _games = games;
         _keys = games.Select(Key).ToArray();
+        _letters = games.Select(g => Letter(g.DisplayName)).ToArray();
         Filter(path);
     }
 
@@ -72,7 +133,6 @@ internal sealed class TvCollection
     {
         Tab = tab;
         Query = "";
-        Alphabetical = false;
         Cursor = 0;
         Filter(null);
     }
@@ -82,12 +142,6 @@ internal sealed class TvCollection
         Query = text;
         Cursor = 0;
         Filter(null);
-    }
-
-    internal void Sort()
-    {
-        Alphabetical = !Alphabetical;
-        Filter(Selected?.Path);
     }
 
     internal void Move(int step)
@@ -124,8 +178,14 @@ internal sealed class TvCollection
         }
         if (Tab == 2) ids = ids.Where(Favorite);
         if (Query.Length > 0) ids = ids.Where(i => _games[i].DisplayName.IndexOf(Query, StringComparison.OrdinalIgnoreCase) >= 0);
-        if (Alphabetical) ids = ids.OrderBy(i => _games[i].DisplayName, StringComparer.CurrentCultureIgnoreCase);
+        if (Tab != 1) ids = ids.OrderBy(i => Title(_games[i].DisplayName), StringComparer.CurrentCultureIgnoreCase);
         Indices = ids.ToArray();
+        Array.Fill(_firstByLetter, -1);
+        for (int i = 0; i < Indices.Length; i++)
+        {
+            var letter = _letters[Indices[i]];
+            if (_firstByLetter[letter] < 0) _firstByLetter[letter] = i;
+        }
         var match = Array.FindIndex(Indices, i => _games[i].Path == path);
         Cursor = match >= 0 ? match : Math.Min(Cursor, Math.Max(0, Indices.Length - 1));
     }

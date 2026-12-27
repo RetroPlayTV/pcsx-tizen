@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using ElmSharp;
 
@@ -13,7 +14,8 @@ internal static class CoverArtDownloader
     private static readonly object Gate = new();
     private static readonly object QueueGate = new();
     private static readonly List<CoverJob> Queue = new();
-    private static int _busy, _cancel;
+    private static int _busy, _cancel, _window;
+    internal static void ChangeWindow() => Interlocked.Increment(ref _window);
     private static CancellationTokenSource? _activeRequest;
 
     private sealed class CoverJob
@@ -22,6 +24,7 @@ internal static class CoverArtDownloader
         internal Action<string> OnDone = null!;
         internal Action? OnProgress;
         internal bool HighPriority;
+        internal int? Window;
     }
 
     private const long GameBudgetMs = 45_000;
@@ -49,11 +52,10 @@ internal static class CoverArtDownloader
         if (automatic && !highPriority)
         {
             var now = Environment.TickCount64;
-            var path = games[0].Path;
-            if (RetryAfter.TryGetValue(path, out var due) && now < due)
-                return false;
-            if (RetryAfter.TryGetValue(path + ":tier", out due) && now < due)
-                return false;
+            games = games.Where(g => (!RetryAfter.TryGetValue(g.Path, out var due) || now >= due)
+                && (!RetryAfter.TryGetValue(g.Path + ":tier", out due) || now >= due)
+                && !RomHttpCatalog.TryGetServerCover(g.Path).IsUnavailable).ToArray();
+            if (games.Count == 0) return false;
         }
 
         if (automatic && !highPriority && Busy)
@@ -77,6 +79,7 @@ internal static class CoverArtDownloader
             OnDone = onDone,
             OnProgress = onProgress,
             HighPriority = highPriority,
+            Window = automatic && !highPriority ? Volatile.Read(ref _window) : null,
         };
         lock (QueueGate)
         {
@@ -118,7 +121,7 @@ internal static class CoverArtDownloader
                 }
 
                 Volatile.Write(ref _cancel, 0);
-                Run(job.Games, job.OnDone, job.OnProgress);
+                Run(job.Games, job.OnDone, job.OnProgress, job.Window);
             }
         }
         finally
@@ -161,16 +164,27 @@ internal static class CoverArtDownloader
         return true;
     }
 
-    private static void Run(List<GameEntry> games, Action<string> onDone, Action? onProgress)
+    private static void Run(List<GameEntry> games, Action<string> onDone, Action? onProgress, int? window)
     {
+        bool Stale() => window.HasValue && window.Value != Volatile.Read(ref _window);
+        var processed = 0;
         var saved = 0;
         var missed = 0;
         string? error = null;
         try
         {
-            foreach (var game in games)
+            var size = LibraryUiStore.ListView ? TvNavigation.ListRows : TvNavigation.GridSize;
+            for (int i = 0; i < games.Count; i++)
             {
-                if (Volatile.Read(ref _cancel) != 0 || !LibraryUiStore.CoverArtEnabled) break;
+                var game = games[i];
+                if (Stale() || Volatile.Read(ref _cancel) != 0 || !LibraryUiStore.CoverArtEnabled) break;
+                if (i % size == 0)
+                {
+                    try { RomHttpCatalog.RefreshCoverPage(games.GetRange(i, Math.Min(size, games.Count - i))); }
+                    catch (Exception ex) { HostDiag.Fail("cover-page", ex); }
+                }
+                if (Stale()) break;
+                processed++;
                 try
                 {
                     var changed = false;
@@ -231,14 +245,14 @@ internal static class CoverArtDownloader
         {
             if (RetryAfter.Count > 4096) RetryAfter.Clear();
             var now = Environment.TickCount64;
-            foreach (var game in games)
+            foreach (var game in games.Take(processed))
             {
                 if (!NetCoverCache.HasBoxCache(game))
                 {
                     var meta = game.ServerCover.HasTierUrls
                         ? game.ServerCover
                         : RomHttpCatalog.TryGetServerCover(game.Path);
-                    RetryAfter[game.Path] = now + (meta.HasTierUrls ? 8_000 : 120_000);
+                    RetryAfter[game.Path] = now + (meta.HasTierUrls ? 8_000 : meta.Status == "pending" ? 30_000 : 120_000);
                 }
                 else if (NetCoverCache.NeedsDiscRaster(game) || NetCoverCache.NeedsJewelRaster(game))
                 {
@@ -333,8 +347,8 @@ internal static class CoverArtDownloader
             return false;
 
         var needFront = NetCoverCache.NeedsBoxDownload(game) || needsRevUpgrade;
-        var needDisc = NetCoverCache.NeedsDiscRaster(game) && !string.IsNullOrWhiteSpace(meta.DiscUrl);
-        var needJewel = NetCoverCache.NeedsJewelRaster(game) && !string.IsNullOrWhiteSpace(meta.JewelUrl);
+        var needDisc = LibraryUiStore.CoverLayout == CoverArtLayout.Disc && NetCoverCache.NeedsDiscRaster(game) && !string.IsNullOrWhiteSpace(meta.DiscUrl);
+        var needJewel = LibraryUiStore.CoverLayout == CoverArtLayout.JewelCase && NetCoverCache.NeedsJewelRaster(game) && !string.IsNullOrWhiteSpace(meta.JewelUrl);
         if (!needFront && !needDisc && !needJewel)
             return NetCoverCache.HasBoxCache(game);
 

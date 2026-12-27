@@ -9,6 +9,7 @@ namespace PcsxTizenTv;
 /// <summary>Lista jogos a partir de index.json no servidor HTTP (NAS/PC).</summary>
 internal static class RomHttpCatalog
 {
+    private static volatile bool _pagedCovers;
     private static string _catalogOrigin = "";
     // Manual refresh bypasses the TTL without erasing a working catalog on timeout.
     internal static void RequestRefresh()
@@ -128,7 +129,7 @@ internal static class RomHttpCatalog
 
         try
         {
-            var indexUrl = JoinUrl(baseUrl, "index.json");
+            var indexUrl = JoinUrl(baseUrl, "index.json") + "?view=library";
             var json = DownloadString(indexUrl);
             if (baseUrl != RomNetworkSettings.BaseUrl) return Array.Empty<GameEntry>();
             _cached = ParseIndex(json, baseUrl);
@@ -160,6 +161,7 @@ internal static class RomHttpCatalog
         DataBinByCueUrl.Clear();
         CuesWithoutDataBin.Clear();
         CoverByCueUrl.Clear();
+        _pagedCovers = false;
         CoverMetaByCueUrl.Clear();
         _psxApiBaseUrl = "";
         _coverMediaBase = "";
@@ -199,6 +201,7 @@ internal static class RomHttpCatalog
         if (!doc.RootElement.TryGetProperty("games", out var games) || games.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("Índice sem lista de jogos");
 
+        var paged = doc.RootElement.TryGetProperty("cover_pages", out var flag) && flag.ValueKind == JsonValueKind.True;
         var best = new Dictionary<string, (int depth, int len, GameEntry entry)>(StringComparer.OrdinalIgnoreCase);
         var nextDataBinByCueUrl = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var nextCuesWithoutDataBin = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
@@ -223,7 +226,8 @@ internal static class RomHttpCatalog
             if (!string.IsNullOrWhiteSpace(cover) && RomFetchPolicy.IsAllowedAbsolute(cover))
                 nextCoverByCueUrl[url] = cover!;
             var catalogId = g.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
-            var coverStatus = g.TryGetProperty("cover_status", out var stEl) ? stEl.GetString() : null;
+            var coverStatus = g.TryGetProperty("cover_status", out var stEl) ? stEl.GetString()
+                : paged && catalogId != null ? "pending" : null;
             var revision = g.TryGetProperty("cover_revision", out var revEl) && revEl.TryGetInt32(out var rev) ? rev : 0;
             string? thumb = null, front = null, disc = null, jewel = null, back = null;
             if (g.TryGetProperty("covers", out var coversEl) && coversEl.ValueKind == JsonValueKind.Object)
@@ -283,10 +287,40 @@ internal static class RomHttpCatalog
         CuesWithoutDataBin = nextCuesWithoutDataBin;
         CoverByCueUrl = nextCoverByCueUrl;
         CoverMetaByCueUrl = nextCoverMetaByCueUrl;
+        _pagedCovers = paged;
         return best.Values
             .Select(v => v.entry)
             .OrderBy(e => e.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    // A page follows the current projection (search, favorites, mixed USB/network).
+    // Merge only matching IDs, leaving the full library and other pages intact.
+    internal static void RefreshCoverPage(IEnumerable<GameEntry> page)
+    {
+        if (!_pagedCovers) return;
+        var origin = RomNetworkSettings.BaseUrl;
+        var target = CoverMetaByCueUrl;
+        var requested = page.Select(g => (game: g, meta: TryGetServerCover(g.Path)))
+            .Where(x => x.meta.Status == "pending" && !x.meta.HasTierUrls && !string.IsNullOrEmpty(x.meta.Id))
+            .ToLookup(x => x.meta.Id!, x => x.game);
+        if (requested.Count == 0) return;
+        var ids = string.Join(",", requested.Select(group => Uri.EscapeDataString(group.Key)));
+        using var doc = JsonDocument.Parse(DownloadString(JoinUrl(origin, "api/covers") + "?ids=" + ids));
+        if (origin != RomNetworkSettings.BaseUrl || target != CoverMetaByCueUrl) return;
+        foreach (var row in doc.RootElement.GetProperty("games").EnumerateArray())
+        {
+            var id = row.GetProperty("id").GetString();
+            if (id == null || !requested.Contains(id)) continue;
+            var status = row.GetProperty("cover_status").GetString();
+            var revision = row.TryGetProperty("cover_revision", out var rev) ? rev.GetInt32() : 0;
+            string? Tier(string name) => row.TryGetProperty("covers", out var covers)
+                ? JoinCoverTier(origin, covers, name) : null;
+            var meta = new GameCoverServerMeta(id, status, revision, Tier("thumb"), Tier("front"),
+                Tier("disc"), Tier("jewel"), Tier("back"));
+            foreach (var game in requested[id])
+                target[game.Path] = meta;
+        }
     }
 
     private static string? JoinCoverTier(string baseUrl, JsonElement covers, string key)

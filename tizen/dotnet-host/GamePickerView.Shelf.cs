@@ -15,30 +15,34 @@ internal sealed partial class GamePickerView
     private readonly TvCollection _collection;
     private readonly List<Action<float>> _placements = new();
     private readonly List<TextLabel> _navigation = new();
-    private readonly List<TextLabel> _tools = new();
+    private readonly List<TextLabel> _alphabet = new();
+    private readonly TextLabel _layoutToggle = Label(), _refresh = Label(), _position = Label();
+    private readonly TextLabel _pageUp = Label(), _pageDown = Label();
+    private readonly View _sourceIcon = new(), _usbIcon = new(), _localIcon = new();
+    private readonly ImageView _networkIcon = new() { FittingMode = FittingModeType.ShrinkToFit };
     private readonly List<TextLabel> _keys = new();
     private readonly View _keyboard = new() { BackgroundColor = UiTheme.Panel };
     private readonly View _underline = new() { BackgroundColor = UiTheme.Cyan };
     private readonly TextLabel _search = Label();
     private readonly TextLabel _clock = Label();
-    private readonly TextLabel _heading = Label();
     private readonly TextLabel _name = Label();
     private readonly TextLabel _information = Label();
     private readonly TextLabel _guide = Label();
     private readonly TextLabel _message = Label();
     private const int ListRows = TvNavigation.ListRows;
     private const int GridSize = TvNavigation.GridSize;
-    private const int GridTop = 260, TileSize = 256, CoverInset = 6;
+    private const int GridTop = 182, TileSize = 202, CoverInset = 5;
     private const int CoverSize = TileSize - 2 * CoverInset;
     private const int GridPitch = TileSize + 14, ColumnPitch = TileSize + 16;
     private const int GridLeft = (1920 - (TvNavigation.GridColumns - 1) * ColumnPitch - TileSize) / 2;
     private int _gridStart;
+    private (int[]? indices, int first, int size) _coverWindow;
     private long _listCoverAt;
     private static int ShelfSize => LibraryUiStore.ListView ? ListRows : GridSize;
-    private readonly List<(View Frame, TextLabel Title, TextLabel Favorite)> _shelfRows = new();
+    private readonly List<(TextLabel Row, TextLabel Favorite)> _shelfRows = new();
     private readonly List<Tile> _tiles = new();
     private bool _searching, _confirmExit;
-    private int _lastTool, _zone = 2, _column, _key;
+    private int _zone = 2, _column, _key;
     private string _draft = "";
     private long _noticeUntil, _clockAt;
     private float _unit = 1;
@@ -88,9 +92,6 @@ internal sealed partial class GamePickerView
         });
     }
 
-    private static readonly int[] toolX = new[] { 680, 896, 1112, 1328, 1616 };
-    private static readonly int[] toolWidth = new[] { 200, 200, 200, 248, 208 };
-
     private void BuildShelf()
     {
         _shell.Add(_root);
@@ -98,8 +99,8 @@ internal sealed partial class GamePickerView
         var brand = new ImageView { FittingMode = FittingModeType.ShrinkToFit };
         var fallback = Label();
         fallback.Text = HostEdition.ProductName;
-        Place(_shelf, fallback, 96, 32, 258, 70, 38);
-        Place(_shelf, brand, 96, 37, 258, 59);
+        Place(_shelf, fallback, 96, 17, 258, 64, 36);
+        Place(_shelf, brand, 96, 22, 258, 54);
         var logoPath = LibraryAssets.BrandPath();
         if (logoPath != null)
         {
@@ -112,27 +113,31 @@ internal sealed partial class GamePickerView
         for (int i = 0; i < starts.Length; i++)
         {
             var tab = Label();
-            Place(_shelf, tab, starts[i], 29, widths[i], 76, 29, 14);
+            Place(_shelf, tab, starts[i], 16, widths[i], 64, 29, 14);
             _navigation.Add(tab);
         }
-        Place(_shelf, _clock, 1690, 24, 139, 86, 34);
-        Place(_shelf, _underline, 410, 111, 152, 5);
-        Place(_shelf, new View { BackgroundColor = UiTheme.Line }, 96, 138, 1728, 2);
-        _heading.HorizontalAlignment = HorizontalAlignment.Begin;
-        Place(_shelf, _heading, 96, 172, 555, 74, 36);
-        for (var i = 0; i < 5; i++)
+        Place(_shelf, _clock, 1690, 14, 139, 68, 34);
+        Place(_shelf, _underline, 410, 87, 152, 5);
+        Place(_shelf, new View { BackgroundColor = UiTheme.Line }, 96, 98, 1728, 2);
+        for (int i = 0; i < TvCollection.Alphabet.Length; i++)
         {
-            var tool = Label();
-            Place(_shelf, tool, toolX[i], 172, toolWidth[i], 74, 28, 16);
-            _tools.Add(tool);
+            var letter = Label();
+            letter.Text = TvCollection.Alphabet[i].ToString();
+            Place(_shelf, letter, 96 + i * 51, 112, 48, 52, 26, 10);
+            _alphabet.Add(letter);
         }
+        _pageUp.Text = "↑";
+        _pageDown.Text = "↓";
+        Place(_shelf, _pageUp, 1544, 111, 56, 54, 30, 12);
+        Place(_shelf, _position, 1604, 111, 160, 54, 25);
+        Place(_shelf, _pageDown, 1768, 111, 56, 54, 30, 12);
         for (var i = 0; i < GridSize; i++)
         {
             var tile = new Tile();
             int column = i % TvNavigation.GridColumns;
             int row = i / TvNavigation.GridColumns;
             Place(_shelf, tile.Frame, GridLeft + ColumnPitch * column, GridTop + GridPitch * row, TileSize, TileSize, radius: 16);
-            Place(tile.Frame, tile.Placeholder, 10, 10, TileSize - 20, TileSize - 20, 25);
+            Place(tile.Frame, tile.Placeholder, 10, 10, TileSize - 20, TileSize - 20, 23);
             tile.Placeholder.MultiLine = true;
             // Older caches contain PS1 fronts stretched to a portrait box.
             tile.Cover.FittingMode = FittingModeType.Fill;
@@ -145,30 +150,43 @@ internal sealed partial class GamePickerView
         }
         // The last tile is the single preview shared by all list rows.
         var preview = new Tile();
-        Place(_shelf, preview.Frame, 1220, GridTop, 458, 458, radius: 20);
+        Place(_shelf, preview.Frame, 1220, GridTop + 8, 458, 458, radius: 20);
         Place(preview.Frame, preview.Placeholder, 24, 24, 410, 410, 34);
         preview.Placeholder.MultiLine = true;
         Place(preview.Frame, preview.Cover, 9, 9, 440, 440, radius: 12);
         _tiles.Add(preview);
         for (int i = 0; i < ListRows; i++)
         {
-            var frame = new View();
-            Place(_shelf, frame, 96, GridTop + 40 * i, 950, 37, radius: 8);
-            var title = Label();
-            title.HorizontalAlignment = HorizontalAlignment.Begin;
-            Place(frame, title, 20, 0, 870, 37, 27);
+            // Give the single line its full height. NUI can reduce a tightly
+            // fitting nested label to just the ellipsis at TV font scales.
+            var row = Label();
+            row.HorizontalAlignment = HorizontalAlignment.Begin;
+            row.MultiLine = false;
+            row.Ellipsis = false;
+            Place(_shelf, row, 96, GridTop + 36 * i, 980, 36, 23, 7);
+            _placements.Add(scale => row.Padding = new Extents((ushort)(18 * scale), (ushort)(54 * scale), 0, 0));
             var favorite = Label();
             favorite.Text = "★";
             favorite.TextColor = UiTheme.FavoriteStar;
-            Place(frame, favorite, 894, 0, 48, 37, 27);
-            _shelfRows.Add((frame, title, favorite));
+            Place(row, favorite, 930, 0, 44, 36, 23);
+            _shelfRows.Add((row, favorite));
         }
-        _name.HorizontalAlignment = _information.HorizontalAlignment = HorizontalAlignment.Begin;
-        Place(_shelf, _name, 96, 796, 961, 60, 44);
-        Place(_shelf, _information, 96, 856, 960, 42, 28);
+        // Fixed-height DALi labels may collapse to "..." when the font line
+        // metrics exceed the box, even for a short string.
+        foreach (var label in new[] { _name, _information, _guide, _message, _layoutToggle, _refresh,
+                                      _pageUp, _position, _pageDown })
+            label.Ellipsis = false;
+        _name.MultiLine = true;
+        _guide.MultiLine = true;
+        _information.TextColor = UiTheme.TextMuted;
+        Place(_shelf, _name, 96, 820, 1300, 88, 30);
+        Place(_shelf, _information, 96, 906, 1300, 42, 22);
+        Place(_shelf, _layoutToggle, 1430, 835, 176, 62, 25, 14);
+        Place(_shelf, _refresh, 1620, 835, 204, 62, 25, 14);
         Place(_shelf, new View { BackgroundColor = UiTheme.Line }, 96, 950, 1728, 2);
-        Place(_shelf, _guide, 96, 960, 1728, 78, 27);
-        Place(_shelf, _message, 96, 898, 1728, 48, 26, 16);
+        Place(_shelf, _guide, 96, 958, 1728, 90, 24);
+        Place(_shelf, _message, 96, 906, 1728, 42, 22, 12);
+        BuildSourceIcons();
         _placements.Add(LayoutShelfDetails);
         Place(_shelf, _keyboard, 418, 192, 1084, 696, radius: 32);
         Place(_keyboard, _search, 40, 24, 1004, 100, 36);
@@ -188,24 +206,50 @@ internal sealed partial class GamePickerView
         _shelf.Hide();
     }
 
+    private void BuildSourceIcons()
+    {
+        Place(_shelf, _sourceIcon, 96, 844, 40, 38);
+        foreach (var icon in new View[] { _networkIcon, _usbIcon, _localIcon })
+            Place(_sourceIcon, icon, 0, 0, 40, 38);
+        if (LibraryAssets.WifiPath() is string path)
+        {
+            var pixels = CoverArtPixmap.DecodeRgba(path, out var width, out var height);
+            if (pixels != null && CoverArtPixmap.Bind(_networkIcon, path, pixels, width, height))
+                CoverArtPixmap.PresentIfBound(_networkIcon, null);
+        }
+        void Bar(View parent, int x, int y, int w, int h, bool cutout = false) =>
+            Place(parent, new View { BackgroundColor = cutout ? UiTheme.Bg : UiTheme.Cyan }, x, y, w, h, radius: 2);
+        Bar(_usbIcon, 12, 1, 16, 14);
+        Bar(_usbIcon, 15, 5, 3, 5, true);
+        Bar(_usbIcon, 22, 5, 3, 5, true);
+        Bar(_usbIcon, 8, 15, 24, 22);
+        Bar(_localIcon, 2, 6, 36, 26);
+        Bar(_localIcon, 5, 9, 30, 13, true);
+        Bar(_localIcon, 28, 25, 5, 4, true);
+    }
+
     private bool _detailsList, _detailsCover;
 
     private void LayoutShelfDetails(float scale)
     {
         bool list = _detailsList = LibraryUiStore.ListView;
         _detailsCover = LibraryUiStore.CoverArtEnabled;
-        // Center the information block in the right column when artwork is disabled.
-        int offset = list && !_detailsCover ? -220 : 0;
-        void Detail(TextLabel label, int top, int height, int font)
+        int offset = list && !_detailsCover ? -200 : 0;
+        void Box(TextLabel label, int x, int y, int width, int height, int font)
         {
-            label.HorizontalAlignment = list ? HorizontalAlignment.Center : HorizontalAlignment.Begin;
-            label.Position = new Position((int)((list ? 1080 : 96) * scale), (int)((top + offset) * scale));
-            label.WidthSpecification = (int)((list ? 738 : 1728) * scale);
+            label.Position = new Position((int)(x * scale), (int)((y + offset) * scale));
+            label.WidthSpecification = (int)(width * scale);
             label.HeightSpecification = (int)(height * scale);
             label.PixelSize = font * scale;
         }
-        Detail(_name, list ? 750 : 796, list ? 52 : 60, list ? 38 : 44);
-        Detail(_information, list ? 810 : 856, 42, list ? 26 : 28);
+        _name.HorizontalAlignment = _information.HorizontalAlignment =
+            list ? HorizontalAlignment.Center : HorizontalAlignment.Begin;
+        _sourceIcon.Position = new Position((int)((list ? 1096 : 96) * scale),
+            (int)(((list ? 689 : 844) + offset) * scale));
+        Box(_name, list ? 1150 : 152, list ? 656 : 820, list ? 654 : 1244, list ? 104 : 86, list ? 26 : 30);
+        Box(_information, list ? 1080 : 152, list ? 760 : 906, list ? 738 : 1244, 42, 22);
+        Box(_layoutToggle, list ? 1252 : 1430, list ? 820 : 835, 176, 62, 25);
+        Box(_refresh, list ? 1442 : 1620, list ? 820 : 835, 204, 62, 25);
     }
 
     private void LayoutShelf(int w, int h)
@@ -252,36 +296,48 @@ internal sealed partial class GamePickerView
         _underline.PositionX = (new[] { 410, 632, 847 })[c.Tab] * _unit;
         _clock.Text = DateTime.Now.ToString("HH:mm");
         var count = c.Indices.Length;
-        if (_zone == 1) _column = Math.Min(_column, TvNavigation.LastTool(count, ShelfSize));
+        if (count == 0 && _zone is 1 or 2) { _zone = 3; _column = 0; }
+        if (_zone == 1 && !c.CanFocus(_column, ShelfSize)) _column = c.CurrentLetter;
         var page = c.Cursor / ShelfSize;
         _gridStart = TvNavigation.GridStart(_gridStart, c.Cursor, count);
-        var title = c.Query.Length > 0 ? c.Query : c.Tab == 0 ? Pick("Seus jogos","Your games","Tus juegos") : titles[c.Tab];
-        _heading.Text = title + "   ·   " + count;
-        var tools = new[] { Pick("Origem","Source","Origen"), c.Alphabetical ? "A – Z" : Pick("Ordenar","Sort","Ordenar"),
-            LibraryUiStore.ListView ? Pick("Mosaico","Grid","Mosaico") : Pick("Lista","List","Lista"), _refreshing ? Pick("Atualizando…","Refreshing…","Actualizando…") : Pick("Atualizar","Refresh","Actualizar"), $"{page + 1} / {Math.Max(1, (count + ShelfSize - 1) / ShelfSize)}  ↓" };
-        var shift = count > ShelfSize ? 0 : (int)(248 * _unit);
-        for (var i = 0; i < tools.Length; i++)
+        var window = (c.Indices, LibraryUiStore.ListView ? page * ShelfSize : _gridStart, ShelfSize);
+        if (window != _coverWindow)
         {
-            if (i == 4 && count <= ShelfSize) { _tools[i].Hide(); continue; }
-            _tools[i].Show();
-            _tools[i].PositionX = toolX[i] * _unit + shift;
-            _tools[i].Text = tools[i];
+            _coverWindow = window;
+            CoverArtDownloader.ChangeWindow();
+            _prefetchAt = Environment.TickCount64 + 350;
+        }
+        _layoutToggle.Text = LibraryUiStore.ListView ? Pick("Mosaico","Grid","Mosaico") : Pick("Lista","List","Lista");
+        _refresh.Text = _refreshing ? Pick("Lendo…","Loading…","Leyendo…") : Pick("Atualizar","Refresh","Actualizar");
+        var pages = (count + ShelfSize - 1) / ShelfSize;
+        _position.Text = $"{(pages == 0 ? 0 : page + 1)} / {pages}";
+        Highlight(_layoutToggle, _zone == 3 && _column == 0);
+        Highlight(_refresh, _zone == 3 && _column == 1);
+        if (_zone != 3 || _column != 0) _layoutToggle.BackgroundColor = UiTheme.Panel;
+        if (_zone != 3 || _column != 1) _refresh.BackgroundColor = UiTheme.Panel;
+        Highlight(_pageUp, _zone == 1 && _column == TvCollection.PreviousPage);
+        Highlight(_pageDown, _zone == 1 && _column == TvCollection.NextPage);
+        if (pages <= 1) _pageUp.TextColor = _pageDown.TextColor = UiTheme.TextDim;
+        for (var i = 0; i < _alphabet.Count; i++)
+        {
+            var item = _alphabet[i];
             var focus = _zone == 1 && _column == i;
-            Highlight(_tools[i], focus);
-            if (!focus)
+            Highlight(item, focus);
+            if (!c.HasLetter(i)) item.TextColor = UiTheme.TextDim;
+            else if (!focus && i == c.CurrentLetter)
             {
-                _tools[i].BackgroundColor = UiTheme.Panel;
-                _tools[i].TextColor = i == 3 ? UiTheme.Cyan : UiTheme.TextPrimary;
+                item.BackgroundColor = UiTheme.AccentSoft;
+                item.TextColor = UiTheme.Cyan;
             }
         }
         for (int i = 0; i < ListRows; i++)
         {
-            var (row, titleLabel, favorite) = _shelfRows[i];
+            var (row, favorite) = _shelfRows[i];
             int pos = page * ShelfSize + i;
             if (!LibraryUiStore.ListView || pos >= count) { row.Hide(); continue; }
             int index = c.Indices[pos];
             var game = _games[index];
-            titleLabel.Text = $"{pos + 1:D2}    {FriendlyName(game.DisplayName)}";
+            row.Text = $"{pos + 1:D2}    {FriendlyName(game.DisplayName)}";
             if (c.Favorite(index)) favorite.Show(); else favorite.Hide();
             bool current = pos == c.Cursor;
             row.BackgroundColor = current ? UiTheme.RowSelected : UiTheme.Panel;
@@ -293,7 +349,7 @@ internal sealed partial class GamePickerView
         {
             bool preview = i == GridSize;
             var pos = preview ? c.Cursor : _gridStart + i;
-            // Reuse the six bound textures that stay visible after a one-row scroll.
+            // Reuse the bound textures that stay visible after a one-row scroll.
             var tile = _tiles[preview ? GridSize : pos % GridSize];
             if (!preview && !LibraryUiStore.ListView)
                 tile.Frame.PositionY = (int)((GridTop + GridPitch * (i / TvNavigation.GridColumns)) * _unit);
@@ -324,18 +380,25 @@ internal sealed partial class GamePickerView
             CoverArtUi.Apply(tile.Cover, tile.Placeholder, path, game.DisplayName, CoverArtUi.Profile.Shelf, ok => { if (ok && !preview) tile.Badge.Raise(); }, CoverArtRaster.PreviewH);
             tile.Placeholder.Text = FriendlyName(game.DisplayName);
         }
+        _networkIcon.Hide();
+        _usbIcon.Hide();
+        _localIcon.Hide();
         if (c.Selected is GameEntry selected)
         {
             _name.Text = FriendlyName(selected.DisplayName);
-            var origin = selected.Path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? titles[0] + " · " + UiStrings.TabNet : _romLabel;
-            _information.Text = string.Join("   •   ", new[] { "PlayStation", selected.Serial, origin }.Where(t => !string.IsNullOrWhiteSpace(t)));
+            var source = RomNetMaterializer.IsNetworkPath(selected.Path) ? _networkIcon :
+                selected.DisplayName.StartsWith("usb ", StringComparison.OrdinalIgnoreCase) ? _usbIcon : _localIcon;
+            source.Show();
+            _information.Text = string.Join("   •   ", new[] { $"{c.Cursor + 1} / {count}", selected.Serial,
+                c.Query.Length > 0 ? "“" + c.Query + "”" : null }.Where(t => !string.IsNullOrWhiteSpace(t)));
         }
         else
         {
             _name.Text = Pick("Nenhum jogo","No games","Sin juegos");
             _information.Text = _games.Count == 0 ? EmptyLibraryText() : Pick("Voltar para ver todos","Back to all games","Volver a todos");
-            if (_zone >= 2) { _zone = 1; _column = 0; PaintShelf(); return; }
         }
+        if (_noticeUntil > Environment.TickCount64 && !LibraryUiStore.ListView) _information.Hide();
+        else _information.Show();
         _guide.Text = _confirmExit ? Pick("Sair do aplicativo?  ·  OK para sair  ·  Voltar para cancelar","OK to exit  ·  Back to cancel","OK para salir  ·  Volver para cancelar") :
             GamesGuide();
         if (_searching) PaintKeyboard(); else _keyboard.Hide();
@@ -347,13 +410,21 @@ internal sealed partial class GamePickerView
 
     private string GamesGuide()
     {
-        var arrows = LibraryUiStore.ListView ? "↑ ↓" : "← → ↑ ↓";
+        if (_zone == 3 && !_searching)
+            return Pick("← →   Ações     OK   Confirmar     ↑   Abas     ↓   Jogos",
+                        "← →   Actions     OK   Confirm     ↑   Tabs     ↓   Games",
+                        "← →   Acciones     OK   Confirmar     ↑   Pestañas     ↓   Juegos");
+        if (_zone == 1 && !_searching)
+            return Pick("← →   Escolher letra ou página     OK   Ir     ↑   Abas     ↓   Jogos",
+                        "← →   Choose letter or page     OK   Go     ↑   Tabs     ↓   Games",
+                        "← →   Elegir letra o página     OK   Ir     ↑   Pestañas     ↓   Juegos");
         if (!CanPageGames)
             return Pick("← → ↑ ↓   Navegar     OK   Confirmar     Voltar", "← → ↑ ↓   Navigate     OK   Confirm     Back", "← → ↑ ↓   Navegar     OK   Confirmar     Volver");
-        return arrows + Pick("   Navegar    OK   Jogar    X / □   Opções    Y / △   ",
-                             "   Navigate    OK   Play    X / □   Settings    Y / △   ",
-                             "   Navegar    OK   Jugar    X / □   Ajustes    Y / △   ") + FavoriteLabel +
-            Pick("    L1 R1 / CH− CH+   Página    Voltar   Barra", "    L1 R1 / CH− CH+   Page    Back   Toolbar", "    L1 R1 / CH− CH+   Página    Volver   Barra");
+        var shortcuts = Pick("Voltar   Ações", "Back   Actions", "Volver   Acciones");
+        return Pick("OK   Jogar     X / □   Opções     Y / △   ", "OK   Play     X / □   Settings     Y / △   ",
+                    "OK   Jugar     X / □   Ajustes     Y / △   ") + FavoriteLabel +
+            Pick("     L1 R1 / CH±   Página     ", "     L1 R1 / CH±   Page     ", "     L1 R1 / CH±   Página     ") +
+            Pick("L2 R2   Letra     ", "L2 R2   Letter     ", "L2 R2   Letra     ") + shortcuts;
     }
 
     internal void OpenShelfGameSettings()
@@ -391,6 +462,36 @@ internal sealed partial class GamePickerView
     }
 
     internal bool CanPageGames => OnShelf && !_searching && !_aboutOpen && !_confirmExit && _zone == 2 && _collection.Index >= 0;
+
+    internal void FocusAlphabet()
+    {
+        if (CanPageGames) FocusShelfStrip(_collection.CurrentLetter);
+    }
+
+    private void FocusActions()
+    {
+        _zone = 3;
+        _column = 0;
+        PaintShelf();
+    }
+
+    private void FocusShelfStrip(int column)
+    {
+        _zone = 1;
+        _column = column;
+        PaintShelf();
+    }
+
+    internal void StepGameLetter(int direction)
+    {
+        if (!CanPageGames) return;
+        var c = _collection;
+        var letter = c.NextLetter(c.CurrentLetter, direction);
+        if (letter == c.CurrentLetter) return;
+        c.JumpToLetter(letter);
+        _listCoverAt = 0;
+        FocusGames();
+    }
 
     internal void StepGamePage(int direction)
     {
@@ -434,26 +535,53 @@ internal sealed partial class GamePickerView
                     : TvNavigation.GridVertical(_collection.Cursor, dy, _collection.Indices.Length);
                 if (target >= 0) { MoveToGame(target); return; }
             }
-            if (_zone == 1) _lastTool = _column;
-            var nextZone = Math.Clamp(_zone + dy, 0, _collection.Index < 0 ? 1 : 2);
-            if (nextZone == _zone) return;
-            _zone = nextZone;
-            _column = _zone == 0 ? _collection.Tab : _zone == 1 ? _lastTool : 0;
+            if (_zone == 3)
+            {
+                if (dy > 0 && _collection.Index < 0) return;
+                _zone = dy < 0 ? 0 : 2;
+            }
+            else if (_zone == 0 && dy > 0 && _collection.Index < 0) _zone = 3;
+            else _zone = Math.Clamp(_zone + dy, 0, 3);
+            _column = _zone == 0 ? _collection.Tab :
+                _zone == 1 ? _collection.CurrentLetter : 0;
         }
         else if (_zone == 2)
         {
-            if (LibraryUiStore.ListView) return;
-            MoveToGame(TvNavigation.GridHorizontal(_collection.Cursor, dx, _collection.Indices.Length));
+            var cursor = _collection.Cursor;
+            var count = _collection.Indices.Length;
+            switch (TvNavigation.ShelfHorizontal(LibraryUiStore.ListView, cursor, dx, count))
+            {
+                case TvNavigation.HorizontalTarget.Layout:
+                    FocusActions();
+                    break;
+                case TvNavigation.HorizontalTarget.Alphabet:
+                    FocusAlphabet();
+                    break;
+                default:
+                    MoveToGame(TvNavigation.GridHorizontal(cursor, dx, count));
+                    break;
+            }
             return;
         }
-        else _column = Math.Clamp(_column + dx, 0, _zone == 0 ? 5 : TvNavigation.LastTool(_collection.Indices.Length, ShelfSize));
+        else if (_zone == 1) _column = _collection.StepStrip(_column, dx, ShelfSize);
+        else if (_zone == 3)
+        {
+            int next = _column + dx;
+            if (next is >= 0 and <= 1) _column = next;
+            else if (_collection.Indices.Length > ShelfSize)
+            {
+                FocusShelfStrip(next < 0 ? TvCollection.PreviousPage : TvCollection.NextPage);
+                return;
+            }
+        }
+        else _column = Math.Clamp(_column + dx, 0, 5);
         PaintShelf();
     }
 
     private void FocusGames(bool keepRows = false)
     {
         if (!keepRows) _gridStart = _collection.Cursor / GridSize * GridSize;
-        _zone = _collection.Index < 0 ? 1 : 2;
+        _zone = _collection.Index < 0 ? 3 : 2;
         _column = 0;
         _prefetchAt = 0;
         PaintShelf();
@@ -476,14 +604,12 @@ internal sealed partial class GamePickerView
         else if (_confirmExit) _confirmExit = false;
         else if (_zone == 2)
         {
-            _zone = 1;
-            _column = 2;
-            PaintShelf();
+            FocusActions();
             return true;
         }
         else if (_collection.Query.Length > 0) _collection.Search("");
         else if (_collection.Tab != 0) _collection.SelectTab(0);
-        else if (_collection.Index < 0 && _zone == 1)
+        else if (_collection.Index < 0 && _zone == 3)
         {
             _zone = 0; _column = 4; _confirmExit = true; PaintShelf(); return true;
         }
@@ -524,18 +650,20 @@ internal sealed partial class GamePickerView
                 else { _draft = _collection.Query; _key = 0; _searching = true; }
                 break;
             case 1:
-                if (_column == 0) ShowPage(PageNet);
-                else if (_column == 1) _collection.Sort();
-                else if (_column == 2) { LibraryUiStore.ToggleView(); _lastTool = 2; FocusGames(); }
-                else if (TvNavigation.Refresh(_zone, _column, _refreshing)) return LibraryCommand.Refresh;
-                else if (_column == 3) return LibraryCommand.None;
+                if (_column is TvCollection.PreviousPage or TvCollection.NextPage)
+                    _collection.TurnPage(_column == TvCollection.PreviousPage ? -1 : 1, ShelfSize);
                 else
+                    _collection.JumpToLetter(_column);
+                _listCoverAt = 0;
+                FocusGames();
+                break;
+            case 3:
+                if (_column == 0)
                 {
-                    var c = _collection;
-                    var next = (c.Cursor / ShelfSize + 1) * ShelfSize;
-                    c.Move((next >= c.Indices.Length ? 0 : next) - c.Cursor);
+                    LibraryUiStore.ToggleView();
                     FocusGames();
                 }
+                else if (TvNavigation.Refresh(_zone, _column, _refreshing)) return LibraryCommand.Refresh;
                 break;
             case 2:
                 return CanPageGames ? LibraryCommand.Play : LibraryCommand.None;
