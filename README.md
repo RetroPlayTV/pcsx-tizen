@@ -20,7 +20,7 @@ The app uses HLE BIOS emulation. No commercial games, proprietary BIOS files or 
 
 ## Store plans
 
-The development host supports both USB and network game libraries. The planned store edition will load games from USB. We are exploring optional cover downloads by disc serial with local caching. ScreenScraper integration is subject to approval and is not included in this version.
+The development host supports both USB and network game libraries. The planned store edition will load games from USB. The optional [LAN server](docs/NETWORK_ROM.md) caches artwork on the host and serves covers as you browse. ScreenScraper support runs on the host and requires your own developer credentials.
 
 ## Development
 
