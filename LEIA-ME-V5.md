@@ -6,6 +6,12 @@ O código de produção fica em `tizen/dotnet-host`. A V5 mantém C# e NUI, o n�
 
 O idioma inicial é inglês. Em **Settings → SYSTEM → Language** (Configurações → SISTEMA → Idioma), pressione OK para abrir a lista. Escolha **Português**, **English** ou **Español** com as setas. OK aplica e salva a escolha em `locale.txt`. Voltar cancela.
 
+**Gamepad** — Use o direcional para mover o foco, **A / ×** para confirmar e **B / ○** para voltar ou cancelar. **Select + Start** abre a pausa durante o jogo. Na transferência de rede, **B / ○** cancela o download.
+
+- Para buscar a partir de um jogo, use **B / ○ → ↑** e escolha **Buscar**. As abas dão a volta. No teclado, **X / □** apaga, **Y / △** insere espaço e **Start** aplica a busca. As mesmas ações ficam na última linha. Voltar descarta a edição.
+- **LB/RB (L1/R1)** mudam de aba nos ajustes e de página nas listas de vídeo. Na edição do IP, alteram o grupo selecionado em 10 e **LT/RT (L2/R2)** em 50. Na porta, os saltos são de 100 e 1000.
+- Com o foco em um jogo, segure **Select** para ver os atalhos de perfil global, filtro e origem. Na pausa, **B / ○** retorna ao item anterior. Na oferta de retomada, esse botão começa sem carregar o estado. As confirmações de saída, substituição, carregamento e exclusão da pausa começam em **Cancelar**.
+
 1. Em **Menu → Controle 1 / Controle 2**, pressione OK para alternar entre Digital, DualShock e Analog Joystick. Abra novamente o jogo. Para salvar uma escolha específica use **Biblioteca → Opções do jogo → Controle 1 / Controle 2**. Global volta a seguir o Menu.
 2. Mantive Digital como padrão de compatibilidade. Nesse modo o analógico esquerdo reproduz o direcional. Em DualShock os dois eixos de cada alavanca seguem independentes do direcional. O jogo precisa aceitar o controle e pode começar em modo digital. Analog Joystick é o protocolo do joystick de voo do PS1.
 3. Com dois dispositivos joydev físicos reconhecidos (botões Sul e Leste), cada porta usa somente seu dispositivo Linux. A ordem é reservada antes do primeiro toque e preserva as portas já atribuídas. O registro pad_mode=joydev_pair indica a seleção desse modo quando o rastreamento está ativo. A correção de quadrado e triângulo se aplica ao par nos dispositivos Xbox ou X-Box com índices 2 e 3 mapeados para 307 e 308. Teste primeiro P2 sozinho, depois P1 sozinho e por fim segure direções opostas nos dois. Solte apenas uma e confira se a outra continua ativa.
