@@ -508,6 +508,7 @@ internal sealed class Program : NUIApplication
 
             ShowUi(TvUiScreen.Loading);
             _loadingOverlay?.Show(_picker?.SelectedGame?.DisplayName);
+            _loadingOverlay?.SetTransferMode(_networkPreparing);
             return;
         }
 
@@ -716,6 +717,14 @@ internal sealed class Program : NUIApplication
             _loadingOverlay?.Tick();
             if (_networkPreparing)
             {
+                int current = PadState.UiBits;
+                var command = PadMenuButtons.FromEdge(current & ~_prevPadBits);
+                _prevPadBits = current;
+                if (command == PadMenuAction.Back && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Back, true))
+                {
+                    BeginReturnToLibrary();
+                    return true;
+                }
                 UpdateNetworkTransferOverlay();
                 if (Environment.TickCount64 - _networkTransferStartMs > 45 * 60 * 1000)
                 {
@@ -950,7 +959,8 @@ internal sealed class Program : NUIApplication
             {
                 if (!held && !_networkPreparing)
                 {
-                    if (green) _picker.OpenShelfGameSettings();
+                    if (_picker.Searching) _picker.PressSearchKey(green ? 37 : 36);
+                    else if (green) _picker.OpenShelfGameSettings();
                     else _picker.ToggleShelfFavorite();
                 }
                 held = true;
@@ -1003,18 +1013,17 @@ internal sealed class Program : NUIApplication
 
     private bool TryBackKey(string? name, int keyCode)
     {
+        if (_loadingGame && _networkPreparing && TvRemoteNav.MapLibrary(name, keyCode) == TvRemoteNav.PickerAction.Back)
+        {
+            if (!TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Back, false)) BeginReturnToLibrary();
+            return true;
+        }
         if (TvRemoteNav.MapPicker(name, keyCode) != TvRemoteNav.PickerAction.Back)
             return false;
 
         // Splash / retro_init: sem biblioteca visível — Voltar não deve fechar a app (Return fantasma na TV).
         if (!_pickerVisible)
         {
-            if (_loadingGame && _networkPreparing)
-            {
-                BeginReturnToLibrary();
-                return true;
-            }
-
             var phase = _session?.Phase;
             if (_uiScreen == TvUiScreen.Boot
                 || _loadingGame
@@ -1031,11 +1040,7 @@ internal sealed class Program : NUIApplication
             return false;
         if (_pauseMenu?.IsOpen == true)
         {
-            var back = _pauseMenu.Back();
-            if (back == MenuAction.Resume)
-                ClosePauseMenu(resume: true);
-            else if (back == MenuAction.CloseOverlay)
-                CloseOverlayMenu();
+            DispatchMenuAction(_pauseMenu.Back());
             return true;
         }
 
@@ -1084,6 +1089,8 @@ internal sealed class Program : NUIApplication
         if (_loadingGame)
         {
             _romTransfer?.Cancel();
+            _romTransfer = null;
+            _romTransferGen++; // A late completion must not reopen the picker over a new game.
             _networkPreparing = false;
             RomNetDownloadProgress.Reset();
             _loadingGame = false;
@@ -1190,6 +1197,12 @@ internal sealed class Program : NUIApplication
         if (_pauseMenu == null || !_pauseMenu.IsOpen)
             return;
 
+        int page = TvNavigation.PadPageDirection(bits, edge);
+        if (page != 0 && _pauseMenu.IsVideoPane)
+        {
+            _pauseMenu.StepPage(page);
+            return;
+        }
         if (TvUiNav.TickFromInput(ref _pauseNavHold, ref _pauseNavLast, out var dir) && !TvNavThrottle.DuplicateDirection(dir))
         {
             var menuStep = dir switch
@@ -1206,11 +1219,7 @@ internal sealed class Program : NUIApplication
         var menuButton = PadMenuButtons.FromEdge(edge);
         if (menuButton == PadMenuAction.Back && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Back, true))
         {
-            var back = _pauseMenu.Back();
-            if (back == MenuAction.Resume)
-                ClosePauseMenu(resume: true);
-            else if (back == MenuAction.CloseOverlay)
-                CloseOverlayMenu();
+            DispatchMenuAction(_pauseMenu.Back());
             return;
         }
 
@@ -1223,7 +1232,7 @@ internal sealed class Program : NUIApplication
         if (_pauseMenu?.IsOpen != true)
             return false;
 
-        var action = TvRemoteNav.MapPicker(name, keyCode);
+        var action = TvRemoteNav.MapLibrary(name, keyCode);
         switch (action)
         {
             case TvRemoteNav.PickerAction.Up:
@@ -1247,11 +1256,7 @@ internal sealed class Program : NUIApplication
                 return true;
             case TvRemoteNav.PickerAction.Back:
                 if (TvNavThrottle.Duplicate(action, false)) return true;
-                var back = _pauseMenu.Back();
-                if (back == MenuAction.Resume)
-                    ClosePauseMenu(resume: true);
-                else if (back == MenuAction.CloseOverlay)
-                    CloseOverlayMenu();
+                DispatchMenuAction(_pauseMenu.Back());
                 return true;
             default:
                 return false;
@@ -1453,19 +1458,15 @@ internal sealed class Program : NUIApplication
             case MenuAction.DeleteStateSlot:
                 if (TryDeleteStateSlot(_pauseMenu?.PendingSlot ?? -1, out var delNote))
                 {
-                    _pauseMenu?.NoteHint(delNote ?? "Slot apagado.");
                     RefreshPauseMenuSaveContext();
                     _pauseMenu?.ReturnToMain();
+                    _pauseMenu?.NoteHint(delNote ?? "Slot apagado.");
                 }
                 else
                     _pauseMenu?.NoteHint(delNote ?? "Falhou ao apagar.");
                 break;
             case MenuAction.LeaveWithoutSaveState:
                 CompleteLeaveAfterMenu(_pauseMenu?.PendingLeaveTarget ?? InGameMenuView.LeaveTarget.Library);
-                break;
-            case MenuAction.CancelDestructive:
-                _pauseMenu?.ReturnToMain();
-                RefreshPauseMenuSaveContext();
                 break;
             case MenuAction.ResumeFromState:
                 _pendingResumeOffer = false;
@@ -1858,9 +1859,22 @@ internal sealed class Program : NUIApplication
         if (_picker == null || !_pickerVisible)
             return;
 
+        var button = PadMenuButtons.FromEdge(edge);
+        if (button == PadMenuAction.Back)
+        {
+            if (!TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Back, true))
+            {
+                if (_picker.IsEditing) _picker.CancelEdit();
+                else _picker.LeavePage();
+            }
+            return;
+        }
+        _picker.ShowModifierGuide((bits & (1 << PadState.Select)) != 0);
         if (_picker.IsEditing)
         {
-            if (TvUiNav.TickFromInput(ref _pickerNavHold, ref _pickerNavLast, out var edir) && !TvNavThrottle.DuplicateDirection(edir))
+            int jump = TvNavigation.EditJump(_picker.OptionRow == 2, bits, edge);
+            if (jump != 0) _picker.AdjustEdit(jump, 0);
+            else if (TvUiNav.TickFromInput(ref _pickerNavHold, ref _pickerNavLast, out var edir) && !TvNavThrottle.DuplicateDirection(edir))
             {
                 switch (edir)
                 {
@@ -1879,13 +1893,16 @@ internal sealed class Program : NUIApplication
                 }
             }
 
-            if ((edge & (1 << PadState.B)) != 0 && _picker.ToggleNetEdit())
-                ReloadAfterNetEdit();
-            if ((edge & (1 << PadState.A)) != 0)
-                _picker.CancelEdit();
+            if (button == PadMenuAction.Confirm && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Confirm, true))
+                ActivateLibraryRow();
             return;
         }
 
+        if (_picker.Searching)
+        {
+            int key = TvNavigation.SearchShortcut(bits, edge);
+            if (key >= 0) { _picker.PressSearchKey(key); return; }
+        }
         if (TvNavigation.GameSettingsPressed(bits, edge) && _picker.CanPageGames)
         {
             if (!_networkPreparing) _picker.OpenShelfGameSettings();
@@ -1906,6 +1923,11 @@ internal sealed class Program : NUIApplication
         }
 
         int pageDirection = TvNavigation.PadPageDirection(bits, edge);
+        if (pageDirection != 0 && _picker.Page != 0)
+        {
+            _picker.MovePage(pageDirection);
+            return;
+        }
         if (pageDirection != 0 && _picker.CanPageGames)
         {
             if (!_networkPreparing) _picker.StepGamePage(pageDirection);
@@ -1915,7 +1937,7 @@ internal sealed class Program : NUIApplication
         if (TvUiNav.TickFromInput(ref _pickerNavHold, ref _pickerNavLast, out var dir) && !TvNavThrottle.DuplicateDirection(dir))
         {
             if (_networkPreparing) { _picker.Notify(UiLocale.Pick("Finalizando a transferência anterior.", "Finishing the previous transfer.", "Finalizando la transferencia anterior.")); return; }
-        _picker.CompleteAnimationIfAny();
+            _picker.CompleteAnimationIfAny();
             switch (dir)
             {
                 case UiNavDir.Up:
@@ -1933,15 +1955,12 @@ internal sealed class Program : NUIApplication
             }
         }
 
-        if (PadMenuButtons.FromEdge(edge) == PadMenuAction.Back && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Back, true))
-        {
-            _picker.LeavePage();
-            return;
-        }
-        if (PadMenuButtons.FromEdge(edge) == PadMenuAction.Confirm && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Confirm, true))
+        if (button == PadMenuAction.Confirm && !TvNavThrottle.Duplicate(TvRemoteNav.PickerAction.Confirm, true))
         {
             ActivateLibraryRow();
+            return;
         }
+        if (!_picker.CanPageGames) return;
         if ((bits & (1 << PadState.Select)) != 0 && (edge & (1 << PadState.Y)) != 0)
             CycleRenderProfile();
         if ((bits & (1 << PadState.Select)) != 0 && (edge & (1 << PadState.L)) != 0)
@@ -2032,13 +2051,13 @@ internal sealed class Program : NUIApplication
         var leaving = _pauseMenu.ActiveSlotPick == InGameMenuView.SlotPickMode.Leave;
         if (TrySaveStateSlot(slot, out var saveNote))
         {
-            _pauseMenu.NoteHint($"Slot {slot + 1} gravado.");
             if (leaving)
                 CompleteLeaveAfterMenu(_pauseMenu.PendingLeaveTarget);
             else
             {
                 RefreshPauseMenuSaveContext();
                 _pauseMenu.ReturnToMain();
+                _pauseMenu.NoteHint($"Slot {slot + 1} gravado.");
             }
         }
         else
@@ -2517,7 +2536,8 @@ internal sealed class Program : NUIApplication
             var transfer = new System.Threading.CancellationTokenSource();
             _romTransfer = transfer;
             var entry = game.Value;
-            _loadingOverlay?.SetStatus("Transferindo jogo pela rede… Voltar cancela.");
+            _loadingOverlay?.SetTransferMode(true);
+            UpdateNetworkTransferOverlay();
             new System.Threading.Thread(() =>
             {
                 var ok = false;
@@ -2578,9 +2598,7 @@ internal sealed class Program : NUIApplication
         var total = RomNetDownloadProgress.TotalBytes;
         var label = RomNetDownloadProgress.Label;
         var mb = bytes / (1024.0 * 1024.0);
-        var line = string.IsNullOrEmpty(label)
-            ? "Transferindo jogo pela rede… Voltar cancela."
-            : $"Transferindo {label}… Voltar cancela.";
+        var line = UiLocale.Pick("Transferindo", "Downloading", "Descargando") + " " + label + "…";
         if (bytes > 0)
         {
             line += total is > 0
@@ -2597,10 +2615,12 @@ internal sealed class Program : NUIApplication
     {
         if (transferGen != _romTransferGen)
         {
+            transfer.Dispose();
             HostDiag.NoteOnce("net-transfer-stale", "callback rede ignorado gen=" + transferGen);
             return;
         }
 
+        _loadingOverlay?.SetTransferMode(false);
         var cancelled = transfer.IsCancellationRequested;
         _networkPreparing = false;
         if (ReferenceEquals(_romTransfer, transfer))

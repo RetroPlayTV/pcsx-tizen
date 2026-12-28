@@ -66,17 +66,24 @@ internal static class UiStrings
             "△▽ list    ◁▷ tab    OK play    Info: FPS",
             "△▽ lista    ◁▷ pestaña    OK jugar    Info: FPS");
 
+    internal const string AcceptKey = "A/×/OK";
+    internal const string BackKey = "B/○";
+    internal static string GoBack => BackKey + " " + Back;
+    internal static string ConfirmKey => AcceptKey + L(" Confirmar", " Confirm", " Confirmar");
+    internal static string CancelKey => BackKey + " " + Cancel;
+    internal static string Choose => L("↑↓ Escolher", "↑↓ Choose", "↑↓ Elegir");
+    internal static string Pages => L("←→ ou LB/RB Páginas", "←→ or LB/RB Pages", "←→ o LB/RB Páginas");
     internal static string FooterSettingsRow =>
-        L("△▽ linha    ◁▷ aba    OK altera    Voltar: JOGOS",
-            "△▽ row    ◁▷ tab    OK change    Back: GAMES",
-            "△▽ fila    ◁▷ pestaña    OK cambiar    Volver: JUEGOS");
-
-    internal static string FooterNetEdit =>
-        L("△▽ valor    ◁▷ campo    OK guarda    Voltar cancela",
-            "△▽ value    ◁▷ field    OK save    Back cancel",
-            "△▽ valor    ◁▷ campo    OK guardar    Volver cancelar");
-
-    internal static string FooterAbout => L("Voltar: MENU", "Back: MENU", "Volver: MENU");
+        Choose + L("    ←→ ou LB/RB Abas", "    ←→ or LB/RB Tabs", "    ←→ o LB/RB Pestañas") +
+        "    " + ConfirmKey + "    " + GoBack;
+    internal static string FooterChoice =>
+        Choose + "    " + AcceptKey + L(" Aplicar", " Apply", " Aplicar") + "    " + CancelKey;
+    internal static string FooterNetEdit(bool port) =>
+        (port ? "↑↓ ±1    ←→ ±10    LB/RB ±100    LT/RT ±1000"
+              : "↑↓ ±1    ←→ IP    LB/RB ±10    LT/RT ±50") +
+        "    " + AcceptKey + L(" Salvar", " Save", " Guardar") + "    " + CancelKey;
+    internal static string FooterAbout => AcceptKey + " · " + GoBack;
+    internal static string PauseShortcut => "Select + Start   " + L("Pausar jogo", "Pause game", "Pausar juego");
 
     internal static string HeroHintPlay =>
         L("Cima/Baixo: mudar  ·  OK: jogar",
@@ -184,10 +191,8 @@ internal static class UiStrings
     internal static string PadSymbols => "△   ○   ×   □";
 
     internal static string PauseMenuTitle => L("Menu", "Menu", "Menu");
-    internal static string PauseMenuHint =>
-        L("Select+Start  ·  OK  ·  Voltar",
-            "Select+Start  ·  OK  ·  Back",
-            "Select+Start  ·  OK  ·  Volver");
+    internal static string PauseMenuHint => L("Select + Start abre este menu.", "Select + Start opens this menu.",
+        "Select + Start abre este menú.");
 
     internal static string PauseResume => L("Continuar", "Resume", "Continuar");
     internal static string PauseSaveSlot => L("Gravar em slot", "Save to slot", "Guardar en ranura");

@@ -290,7 +290,7 @@ internal sealed partial class GamePickerView
         for (var i = 0; i < titles.Length; i++)
         {
             _navigation[i].Text = titles[i];
-            Highlight(_navigation[i], _zone == 0 && _column == i);
+            Highlight(_navigation[i], !_searching && _zone == 0 && _column == i);
         }
         _navigation[c.Tab].TextColor = UiTheme.Ice;
         _underline.PositionX = (new[] { 410, 632, 847 })[c.Tab] * _unit;
@@ -399,8 +399,10 @@ internal sealed partial class GamePickerView
         }
         if (_noticeUntil > Environment.TickCount64 && !LibraryUiStore.ListView) _information.Hide();
         else _information.Show();
-        _guide.Text = _confirmExit ? Pick("Sair do aplicativo?  ·  OK para sair  ·  Voltar para cancelar","OK to exit  ·  Back to cancel","OK para salir  ·  Volver para cancelar") :
-            GamesGuide();
+        _guide.Text = _confirmExit
+            ? Pick("Sair do aplicativo?", "Exit the app?", "¿Salir de la aplicación?") +
+                $"     {UiStrings.ConfirmKey}     {UiStrings.CancelKey}"
+            : GamesGuide();
         if (_searching) PaintKeyboard(); else _keyboard.Hide();
     }
 
@@ -408,23 +410,46 @@ internal sealed partial class GamePickerView
         ? Pick("Tirar dos favoritos", "Unfavorite", "Quitar de favoritos")
         : Pick("Favoritar", "Favorite", "Añadir a favoritos");
 
+    private bool _modifierHeld;
+
+    internal void ShowModifierGuide(bool held)
+    {
+        if (_modifierHeld == held) return;
+        _modifierHeld = held;
+        if (CanPageGames) _guide.Text = GamesGuide();
+    }
+
     private string GamesGuide()
     {
-        if (_zone == 3 && !_searching)
-            return Pick("← →   Ações     OK   Confirmar     ↑   Abas     ↓   Jogos",
-                        "← →   Actions     OK   Confirm     ↑   Tabs     ↓   Games",
-                        "← →   Acciones     OK   Confirmar     ↑   Pestañas     ↓   Juegos");
-        if (_zone == 1 && !_searching)
-            return Pick("← →   Escolher letra ou página     OK   Ir     ↑   Abas     ↓   Jogos",
-                        "← →   Choose letter or page     OK   Go     ↑   Tabs     ↓   Games",
-                        "← →   Elegir letra o página     OK   Ir     ↑   Pestañas     ↓   Juegos");
-        if (!CanPageGames)
-            return Pick("← → ↑ ↓   Navegar     OK   Confirmar     Voltar", "← → ↑ ↓   Navigate     OK   Confirm     Back", "← → ↑ ↓   Navegar     OK   Confirmar     Volver");
-        var shortcuts = Pick("Voltar   Ações", "Back   Actions", "Volver   Acciones");
-        return Pick("OK   Jogar     X / □   Opções     Y / △   ", "OK   Play     X / □   Settings     Y / △   ",
-                    "OK   Jugar     X / □   Ajustes     Y / △   ") + FavoriteLabel +
-            Pick("     L1 R1 / CH±   Página     ", "     L1 R1 / CH±   Page     ", "     L1 R1 / CH±   Página     ") +
-            Pick("L2 R2   Letra     ", "L2 R2   Letter     ", "L2 R2   Letra     ") + shortcuts;
+        if (CanPageGames && _modifierHeld)
+            return Pick("Select + X/□ Perfil global    Select + LB/L1 Filtro    Select + RB/R1 Origem dos jogos",
+                        "Select + X/□ Global preset    Select + LB/L1 Filter    Select + RB/R1 Game source",
+                        "Select + X/□ Perfil global    Select + LB/L1 Filtro    Select + RB/R1 Origen de juegos");
+        if (_searching)
+            return Pick("↑↓←→ Teclas    A/×/OK Digitar    X/□ Apagar    Y/△ Espaço    Start Buscar",
+                        "↑↓←→ Keys    A/×/OK Type    X/□ Delete    Y/△ Space    Start Search",
+                        "↑↓←→ Teclas    A/×/OK Escribir    X/□ Borrar    Y/△ Espacio    Start Buscar") +
+                "    " + UiStrings.CancelKey;
+        if (_zone == 2 && CanPageGames)
+            return Pick("↑↓←→ Navegar    A/×/OK Jogar    X/□ Opções    Y/△ ",
+                        "↑↓←→ Navigate    A/×/OK Play    X/□ Settings    Y/△ ",
+                        "↑↓←→ Navegar    A/×/OK Jugar    X/□ Ajustes    Y/△ ") + FavoriteLabel +
+                Pick("    B/○ Ações\nLB/RB · L1/R1 · CH± Página    LT/RT · L2/R2 Letra    ",
+                     "    B/○ Actions\nLB/RB · L1/R1 · CH± Page    LT/RT · L2/R2 Letter    ",
+                     "    B/○ Acciones\nLB/RB · L1/R1 · CH± Página    LT/RT · L2/R2 Letra    ") + UiStrings.PauseShortcut;
+        var movement = _zone switch
+        {
+            0 when _collection.Index < 0 => Pick("←→ Abas    ↓ Ações", "←→ Tabs    ↓ Actions", "←→ Pestañas    ↓ Acciones"),
+            0 => Pick("←→ Abas    ↓ A–Z", "←→ Tabs    ↓ A–Z", "←→ Pestañas    ↓ A–Z"),
+            1 => Pick("←→ Letra ou página    ↑ Abas    ↓ Jogos", "←→ Letter or page    ↑ Tabs    ↓ Games",
+                      "←→ Letra o página    ↑ Pestañas    ↓ Juegos"),
+            _ => Pick("←→ Ações    ↑ Abas", "←→ Actions    ↑ Tabs", "←→ Acciones    ↑ Pestañas") +
+                 (_collection.Index < 0 ? "" : Pick("    ↓ Jogos", "    ↓ Games", "    ↓ Juegos")),
+        };
+        var back = _collection.Query.Length > 0 ? Pick("Limpar busca", "Clear search", "Borrar búsqueda")
+            : _collection.Tab != 0 ? _navigation[0].Text
+            : _collection.Index < 0 ? _navigation[4].Text : UiStrings.Back;
+        return $"{movement}     {UiStrings.ConfirmKey}     {UiStrings.BackKey} {back}";
     }
 
     internal void OpenShelfGameSettings()
@@ -520,9 +545,7 @@ internal sealed partial class GamePickerView
         _confirmExit = false;
         if (_searching)
         {
-            var row = Math.Clamp(_key / 9 + dy, 0, 4);
-            var col = _key >= 36 && dy < 0 ? (_key - 36) * 2 : _key % 9;
-            _key = row * 9 + Math.Clamp(col + dx, 0, row == 4 ? 3 : 8);
+            _key = TvNavigation.KeyboardStep(_key, dx, dy);
             PaintKeyboard();
             return;
         }
@@ -574,7 +597,7 @@ internal sealed partial class GamePickerView
                 return;
             }
         }
-        else _column = Math.Clamp(_column + dx, 0, 5);
+        else _column = TvNavigation.Step(_column, dx, _navigation.Count);
         PaintShelf();
     }
 
@@ -600,8 +623,13 @@ internal sealed partial class GamePickerView
 
     private bool ShelfBack()
     {
-        if (_searching) _searching = false;
-        else if (_confirmExit) _confirmExit = false;
+        if (_searching)
+        {
+            _searching = false;
+            PaintShelf();
+            return true;
+        }
+        if (_confirmExit) _confirmExit = false;
         else if (_zone == 2)
         {
             FocusActions();
@@ -617,24 +645,32 @@ internal sealed partial class GamePickerView
         return true;
     }
 
+    internal bool Searching => OnShelf && _searching;
+
+    internal void PressSearchKey(int key)
+    {
+        if (!Searching) return;
+        if (key == 39)
+        {
+            _collection.Search(_draft.Trim());
+            _searching = false;
+            FocusGames();
+        }
+        else
+        {
+            if (key == 38) _draft = "";
+            else if (key == 37) _draft = _draft.Length == 0 ? "" : _draft[..^1];
+            else if (_draft.Length < 48) _draft += key == 36 ? " " : _keys[key].Text;
+            PaintKeyboard();
+        }
+    }
+
     internal LibraryCommand ConfirmLibrary()
     {
         if (!OnShelf) return LibraryCommand.None;
         if (_searching)
         {
-            if (_key == 39)
-            {
-                _collection.Search(_draft.Trim());
-                _searching = false;
-                FocusGames();
-            }
-            else
-            {
-                if (_key == 38) _draft = "";
-                else if (_key == 37) _draft = _draft.Length == 0 ? "" : _draft[..^1];
-                else if (_draft.Length < 48) _draft += _key == 36 ? " " : _keys[_key].Text;
-                PaintKeyboard();
-            }
+            PressSearchKey(_key);
             return LibraryCommand.None;
         }
         switch (_zone)

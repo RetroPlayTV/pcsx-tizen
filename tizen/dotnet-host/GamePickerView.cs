@@ -357,6 +357,7 @@ internal sealed partial class GamePickerView
 
     internal void MovePage(int delta)
     {
+        if (_aboutOpen) return;
         if (ChoosingOption) { MoveRow(delta); return; }
         if (OnShelf) { ShelfMove(delta, 0); return; }
         BackFocused = false;
@@ -373,6 +374,7 @@ internal sealed partial class GamePickerView
         _confirmVideoUntil = 0;
         _videoCategory = null;
         _gameVideoEditor = false;
+        _notice = "";
         _page = LibraryEditionPages.Step(_page, delta);
         if (OnShelf) FocusGames(keepRows: true);
         _optionRow = 0;
@@ -392,6 +394,8 @@ internal sealed partial class GamePickerView
         _confirmVideoUntil = 0;
         _videoCategory = null;
         _gameVideoEditor = false;
+        _notice = "";
+        _searching = false;
         _page = page is < 0 or >= PageCount ? 0 : LibraryEditionPages.Normalize(page);
         _optionRow = 0;
         PaintChrome();
@@ -581,10 +585,9 @@ internal sealed partial class GamePickerView
             _pageBody.Hide();
             _empty.Hide(); _list.Hide(); _previewPanel.Hide();
             _heroTitle.Hide(); _heroHint.Hide(); SetHeroMetaVisible(false); _listScrim.Hide();
-            _footer.Text = _selector.HasValue
-                ? Pick("↑ ↓ Escolher     OK Aplicar     Voltar Cancelar","↑ ↓ Choose     OK Apply     Back Cancel","↑ ↓ Elegir     OK Aplicar     Volver Cancelar")
+            _footer.Text = _selector.HasValue ? UiStrings.FooterChoice
                 : _videoCategory.HasValue || _gameVideoEditor
-                ? Pick("↑ ↓ Opções     ← → Páginas     OK Ajustar     Voltar","↑ ↓ Options     ← → Pages     OK Adjust     Back","↑ ↓ Opciones     ← → Páginas     OK Ajustar     Volver")
+                ? $"{UiStrings.Choose}    {UiStrings.Pages}    {UiStrings.ConfirmKey}    {UiStrings.GoBack}"
                 : UiStrings.FooterSettingsRow;
             PaintVideoOptions();
             return;
@@ -616,7 +619,7 @@ internal sealed partial class GamePickerView
         }
 
         _footer.Text = _editing
-            ? UiStrings.FooterNetEdit
+            ? UiStrings.FooterNetEdit(_optionRow == 2)
             : UiStrings.FooterSettingsRow;
 
         string Mark(int i, string text) => text;
@@ -634,7 +637,9 @@ internal sealed partial class GamePickerView
                 + Mark(3, UiStrings.RowNetRefresh) + "\n\n"
                 + Mark(4, UiStrings.RowNetTest) + "\n\n"
                 + (_editing
-                    ? "A editar. △▽ muda o numero. ◁▷ muda o grupo.\nOK grava. Voltar cancela."
+                    ? (_optionRow == 1
+                        ? Pick("←→ Escolha o grupo entre colchetes.", "←→ Select the group in brackets.", "←→ Elige el grupo entre corchetes.")
+                        : Pick("Porta de 1 a 65535.", "Port from 1 to 65535.", "Puerto de 1 a 65535."))
                     : "Pasta de ROMs: no PC abra http://IP:porta/\n"
                       + CatalogStatus()
                       + "\nOK Testar = pasta no PC · OK Atualizar = lista de jogos.");

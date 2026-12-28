@@ -71,7 +71,7 @@ internal sealed class LoadingOverlayView
         {
             Text = UiStrings.PadSymbols,
             PointSize = 20f,
-            TextColor = UiTheme.TextDim,
+            TextColor = UiTheme.TextPrimary,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         _progress = new PsxSegmentProgress(_root);
@@ -90,6 +90,7 @@ internal sealed class LoadingOverlayView
 
     internal void Show(string? gameName)
     {
+        SetTransferMode(false);
         _progress01 = -1f;
         _animStep = 0;
         _detail.Text = string.IsNullOrEmpty(gameName) ? UiStrings.LoadingSelected : TruncateTitle(gameName);
@@ -100,6 +101,9 @@ internal sealed class LoadingOverlayView
         Layout(Window.Instance.WindowSize);
         ShellBackdrop.Ensure(_shellBg, ref _shellBgPath, () => _shellBg.Lower());
     }
+
+    internal void SetTransferMode(bool downloading) =>
+        _symbols.Text = downloading ? UiStrings.CancelKey : UiStrings.PauseShortcut;
 
     internal void SetStatus(string? line) =>
         _status.Text = string.IsNullOrWhiteSpace(line) ? UiStrings.LoadingPrep : line;

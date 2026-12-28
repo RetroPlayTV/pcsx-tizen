@@ -7,6 +7,27 @@ internal static class TvNavigation
     internal const int GridColumns = 8;
     internal const int GridSize = GridColumns * 3;
 
+    // Four wide actions below the 9-column keyboard. Aim at the nearest centre.
+    internal static int KeyboardStep(int key, int dx, int dy)
+    {
+        int row = key / 9, column = key % 9;
+        if (row == 3 && dy > 0) return 36 + (2 * column + 1) * 4 / 18;
+        if (row == 4 && dy < 0) return 27 + (column * 2 + 1) * 9 / 8;
+        return Math.Clamp(row + dy, 0, 4) * 9 + Step(column, dx, row == 4 ? 4 : 9);
+    }
+
+    internal static int EditJump(bool port, int bits, int edge) =>
+        PadPageDirection(bits, edge) * (port ? 100 : 10) +
+        PadLetterDirection(bits, edge) * (port ? 1000 : 50);
+
+    internal static int SearchShortcut(int bits, int edge)
+    {
+        if ((bits & (1 << PadState.Select)) != 0 || PadMenuButtons.FromEdge(edge) == PadMenuAction.Back) return -1;
+        if ((edge & (1 << PadState.Start)) != 0) return 39;
+        if (GameSettingsPressed(bits, edge)) return 37;
+        return FavoritePressed(bits, edge) ? 36 : -1;
+    }
+
     // Return -1 at either end of the collection.
     internal static int GridVertical(int cursor, int direction, int count)
     {

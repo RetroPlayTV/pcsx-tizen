@@ -44,8 +44,7 @@ internal sealed partial class GamePickerView
             PaintSetting(i, label, i == _choice);
             SetCardInset(i);
         }
-        _footer.Text = Pick("↑ ↓ Escolher     OK Aplicar     Voltar Cancelar",
-            "↑ ↓ Choose     OK Apply     Back Cancel", "↑ ↓ Elegir     OK Aplicar     Volver Cancelar");
+        _footer.Text = UiStrings.FooterChoice;
     }
 
     private VideoOptionId? _selector;

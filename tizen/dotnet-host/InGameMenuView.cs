@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Tizen.NUI;
+using static PcsxTizenTv.UiLocale;
 using Tizen.NUI.BaseComponents;
 
 namespace PcsxTizenTv;
@@ -42,7 +43,14 @@ internal sealed class InGameMenuView
     private readonly TextLabel _hint;
     private readonly List<TextLabel> _rows = new();
     private Pane _pane = Pane.Main;
-    private int _selected;
+    private int _selected, _mainSelection;
+    private readonly TextLabel _buttons = new()
+    {
+        TextColor = UiTheme.Ice,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    internal bool IsVideoPane => _pane == Pane.Video;
     private readonly List<VideoOption> _videoRows = new();
     private bool _previewHidden;
     private LeaveTarget _leaveTarget = LeaveTarget.Library;
@@ -87,6 +95,7 @@ internal sealed class InGameMenuView
         _panel.Add(_title);
         _panel.Add(_hint);
         _root.Add(_panel);
+        _root.Add(_buttons);
         _root.Hide();
     }
 
@@ -124,14 +133,14 @@ internal sealed class InGameMenuView
     internal void OpenResumeOffer(string? gamePath)
     {
         _gamePath = gamePath;
-        _hint.Text = GameSaveStateStore.ResumeHeadline(gamePath);
         OpenPane(Pane.ResumeOffer);
     }
 
     private void OpenPane(Pane pane)
     {
         _pane = pane;
-        _selected = pane == Pane.ConfirmLeave && _leaveTarget == LeaveTarget.ExitApp ? 2 : 0;
+        _mainSelection = 0;
+        _selected = pane == Pane.ConfirmLeave ? 2 : 0;
         RebuildRows();
         IsOpen = true;
         _root.Show();
@@ -163,17 +172,28 @@ internal sealed class InGameMenuView
         var videoPane = _pane is Pane.Video;
         float scale = Math.Min(size.Width / 1920f, size.Height / 1080f);
         int Px(int n) => (int)Math.Round(scale * n);
-        var width = videoPane ? 1080 : 810;
+        var width = videoPane ? 1120 : 920;
         var rowsPerPage = _pane == Pane.Main ? 8 : 7;
         var start = _selected / rowsPerPage * rowsPerPage;
         var visible = Math.Min(rowsPerPage, _rows.Count - start);
         if (videoPane)
         {
             _title.Text = UiStrings.PaneVideo + $"     {start / rowsPerPage + 1}/{(_rows.Count + rowsPerPage - 1) / rowsPerPage}";
-            if (_selected < _videoRows.Count)
-                _hint.Text = _videoRows[_selected].Description;
+            _hint.Text = _selected < _videoRows.Count ? _videoRows[_selected].Description : "";
         }
-        var height = 208 + visible * 88;
+        var height = 258 + visible * 88;
+        _buttons.PixelSize = Px(25);
+        _buttons.Size = new Size(Px(width - 48), Px(54));
+        _buttons.Position = new Position(Px(120), (size.Height + Px(height)) / 2 - Px(68));
+        _buttons.Text = _pane switch
+        {
+            Pane.Main => $"{UiStrings.Choose}    {UiStrings.ConfirmKey}    {UiStrings.BackKey} {UiStrings.PauseResume}",
+            Pane.Video => $"↑↓    {UiStrings.Pages}    {UiStrings.ConfirmKey}    {UiStrings.GoBack}",
+            Pane.ResumeOffer => $"{UiStrings.Choose}    {UiStrings.ConfirmKey}    {UiStrings.BackKey} " +
+                Pick("Sem save", "New game", "Sin partida"),
+            _ => $"{UiStrings.Choose}    {UiStrings.ConfirmKey}    {UiStrings.GoBack}",
+        };
+        if (_previewHidden) ShowPreviewGuide();
         _panel.Position = new Position(Px(96), (size.Height - Px(height)) / 2);
         _panel.Size = new Size(Px(width), Px(height));
         _panel.CornerRadius = Px(28);
@@ -183,8 +203,8 @@ internal sealed class InGameMenuView
         _title.Padding = new Extents(0, 0, 0, 0);
         _title.VerticalAlignment = VerticalAlignment.Center;
         _title.PixelSize = Px(38);
-        _hint.Position = new Position(Px(32), Px(height - 94));
-        _hint.Size = new Size(Px(width - 64), Px(86));
+        _hint.Position = new Position(Px(32), Px(height - 150));
+        _hint.Size = new Size(Px(width - 64), Px(80));
         _hint.Padding = new Extents(0, 0, 0, 0);
         _hint.PixelSize = Px(23);
         _hint.MultiLine = true;
@@ -234,17 +254,28 @@ internal sealed class InGameMenuView
             PendingVideoOption = id;
             return MenuAction.CycleVideoOption;
         }
+        if (_pane == Pane.Main) _mainSelection = _selected;
         var label = StripFocus(_rows[_selected].Text);
         return _pane switch
         {
             Pane.Main => ActivateMain(label),
             Pane.Library => ActivateLibrary(label),
-            Pane.ConfirmLeave => ActivateConfirmLeave(label),
-            Pane.ConfirmLoad => ActivateConfirmLoad(label),
-            Pane.ConfirmOverwrite => ActivateConfirmOverwrite(label),
-            Pane.ConfirmDelete => ActivateConfirmDelete(label),
-            Pane.ResumeOffer => ActivateResumeOffer(label),
-            Pane.SlotPicker => ActivateSlotPicker(label),
+            Pane.ConfirmLeave => _selected switch
+            {
+                0 => _canSaveState ? EnterSlotPicker(SlotPickMode.Leave) : MenuAction.None,
+                1 => MenuAction.LeaveWithoutSaveState,
+                _ => Back(),
+            },
+            Pane.ConfirmLoad => _selected == 0 ? MenuAction.LoadStateFromSlot : Back(),
+            Pane.ConfirmOverwrite => _selected == 0 ? MenuAction.SaveStateToSlot : Back(),
+            Pane.ConfirmDelete => _selected == 0 ? MenuAction.DeleteStateSlot : Back(),
+            Pane.ResumeOffer => _selected switch
+            {
+                0 => MenuAction.ResumeFromState,
+                1 => EnterSlotPicker(SlotPickMode.Load),
+                _ => MenuAction.StartWithoutState,
+            },
+            Pane.SlotPicker => _selected == GameSaveStateStore.SlotCount ? Back() : ActivateSlotPicker(_selected),
             _ => MenuAction.None,
         };
     }
@@ -258,44 +289,20 @@ internal sealed class InGameMenuView
             return MenuAction.CloseOverlay;
         if (_pane == Pane.ResumeOffer)
             return MenuAction.StartWithoutState;
-        if (_pane is Pane.SlotPicker)
-        {
-            if (_slotPickMode == SlotPickMode.Leave)
-            {
-                _pane = Pane.ConfirmLeave;
-                _slotPickMode = SlotPickMode.None;
-            }
-            else
-            {
-                _pane = _returnPaneAfterSlots;
-                _returnPaneAfterSlots = Pane.Main;
-                _slotPickMode = SlotPickMode.None;
-            }
-
-            _selected = 0;
-            RebuildRows();
-            return MenuAction.None;
-        }
-
-        if (_pane is Pane.ConfirmOverwrite or Pane.ConfirmDelete)
+        if (_pane is Pane.ConfirmOverwrite or Pane.ConfirmDelete or Pane.ConfirmLoad)
         {
             _pane = Pane.SlotPicker;
             _selected = PendingSlot;
             RebuildRows();
-            return MenuAction.None;
         }
-
-        if (_pane is Pane.ConfirmLeave or Pane.ConfirmLoad)
+        else if (_pane == Pane.SlotPicker && _returnPaneAfterSlots != Pane.Main)
         {
-            _pane = Pane.Main;
-            _selected = 0;
+            _pane = _returnPaneAfterSlots;
+            _selected = _pane == Pane.ResumeOffer ? 1 : 0;
+            _slotPickMode = SlotPickMode.None;
             RebuildRows();
-            return MenuAction.None;
         }
-
-        _pane = Pane.Main;
-        _selected = 0;
-        RebuildRows();
+        else ReturnToMain();
         return MenuAction.None;
     }
 
@@ -326,8 +333,7 @@ internal sealed class InGameMenuView
     {
         if (mode == SlotPickMode.Save && !_canSaveState)
             return MenuAction.None;
-        if (_pane != Pane.ResumeOffer)
-            _returnPaneAfterSlots = Pane.Main;
+        _returnPaneAfterSlots = _pane;
         _slotPickMode = mode;
         _pane = Pane.SlotPicker;
         _selected = 0;
@@ -335,17 +341,8 @@ internal sealed class InGameMenuView
         return MenuAction.None;
     }
 
-    private MenuAction ActivateSlotPicker(string label)
+    private MenuAction ActivateSlotPicker(int slot)
     {
-        if (label == UiStrings.Back)
-        {
-            Back();
-            return MenuAction.None;
-        }
-
-        var slot = ParseSlotLabel(label);
-        if (slot < 0)
-            return MenuAction.None;
         PendingSlot = slot;
 
         switch (_slotPickMode)
@@ -355,7 +352,7 @@ internal sealed class InGameMenuView
                 if (GameSaveStateStore.SlotExists(_gamePath, slot))
                 {
                     _pane = Pane.ConfirmOverwrite;
-                    _selected = 0;
+                    _selected = 1;
                     RebuildRows();
                     return MenuAction.None;
                 }
@@ -365,14 +362,14 @@ internal sealed class InGameMenuView
                 if (!GameSaveStateStore.SlotExists(_gamePath, slot))
                     return MenuAction.None;
                 _pane = Pane.ConfirmLoad;
-                _selected = 0;
+                _selected = 1;
                 RebuildRows();
                 return MenuAction.None;
             case SlotPickMode.Delete:
                 if (!GameSaveStateStore.SlotExists(_gamePath, slot))
                     return MenuAction.None;
                 _pane = Pane.ConfirmDelete;
-                _selected = 0;
+                _selected = 1;
                 RebuildRows();
                 return MenuAction.None;
             default:
@@ -380,49 +377,11 @@ internal sealed class InGameMenuView
         }
     }
 
-    private MenuAction ActivateConfirmLeave(string label)
-    {
-        if (label.StartsWith("Gravar em slot", StringComparison.Ordinal))
-            return _canSaveState ? EnterSlotPicker(SlotPickMode.Leave) : MenuAction.None;
-        if (label.StartsWith("Sair sem gravar", StringComparison.Ordinal))
-            return MenuAction.LeaveWithoutSaveState;
-        if (label == "Cancelar")
-            return MenuAction.CancelDestructive;
-        return MenuAction.None;
-    }
-
-    private MenuAction ActivateConfirmLoad(string label) =>
-        label.StartsWith("Sim", StringComparison.Ordinal)
-            ? MenuAction.LoadStateFromSlot
-            : MenuAction.CancelDestructive;
-
-    private MenuAction ActivateConfirmOverwrite(string label) =>
-        label.StartsWith("Sim", StringComparison.Ordinal)
-            ? MenuAction.SaveStateToSlot
-            : MenuAction.CancelDestructive;
-
-    private MenuAction ActivateConfirmDelete(string label) =>
-        label.StartsWith("Sim", StringComparison.Ordinal)
-            ? MenuAction.DeleteStateSlot
-            : MenuAction.CancelDestructive;
-
-    private MenuAction ActivateResumeOffer(string label)
-    {
-        if (label.StartsWith("Continuar", StringComparison.Ordinal))
-            return MenuAction.ResumeFromState;
-        if (label == "Escolher slot")
-        {
-            _returnPaneAfterSlots = Pane.ResumeOffer;
-            return EnterSlotPicker(SlotPickMode.Load);
-        }
-        return MenuAction.StartWithoutState;
-    }
-
     private MenuAction EnterLeaveConfirm(LeaveTarget target)
     {
         _leaveTarget = target;
         _pane = Pane.ConfirmLeave;
-        _selected = 0;
+        _selected = 2;
         RebuildRows();
         return MenuAction.None;
     }
@@ -431,7 +390,23 @@ internal sealed class InGameMenuView
     {
         _previewHidden = hidden;
         _root.BackgroundColor = hidden ? Color.Transparent : UiTheme.MenuScrim;
-        if (hidden) _panel.Hide(); else _panel.Show();
+        if (hidden)
+        {
+            _panel.Hide();
+            ShowPreviewGuide();
+        }
+        else
+        {
+            _panel.Show();
+            _buttons.BackgroundColor = Color.Transparent;
+            if (IsOpen) Layout(Window.Instance.WindowSize);
+        }
+    }
+
+    private void ShowPreviewGuide()
+    {
+        _buttons.BackgroundColor = UiTheme.MenuPanel;
+        _buttons.Text = UiStrings.FooterAbout;
     }
 
     private MenuAction ActivateLibrary(string label)
@@ -449,8 +424,6 @@ internal sealed class InGameMenuView
     {
         _pane = p;
         _selected = 0;
-        if (p is not (Pane.Video or Pane.Library))
-            _hint.Text = UiStrings.PauseMenuHint;
         RebuildRows();
         return MenuAction.None;
     }
@@ -468,23 +441,26 @@ internal sealed class InGameMenuView
         {
             Pane.Video => UiStrings.PaneVideo,
             Pane.Library => UiStrings.PaneLibrary,
-            Pane.ConfirmLeave => _leaveTarget == LeaveTarget.ExitApp ? "Sair do aplicativo?" : "Biblioteca?",
-            Pane.ConfirmLoad => $"Carregar slot {PendingSlot + 1}?",
-            Pane.ConfirmOverwrite => $"Substituir slot {PendingSlot + 1}?",
-            Pane.ConfirmDelete => $"Apagar slot {PendingSlot + 1}?",
-            Pane.ResumeOffer => "Save states",
+            Pane.ConfirmLeave => _leaveTarget == LeaveTarget.ExitApp
+                ? Pick("Sair do aplicativo?", "Exit the app?", "¿Salir de la aplicación?")
+                : Pick("Voltar à biblioteca?", "Return to library?", "¿Volver a la biblioteca?"),
+            Pane.ConfirmLoad => Pick("Carregar", "Load", "Cargar") + $" slot {PendingSlot + 1}?",
+            Pane.ConfirmOverwrite => Pick("Substituir", "Overwrite", "Sobrescribir") + $" slot {PendingSlot + 1}?",
+            Pane.ConfirmDelete => Pick("Apagar", "Delete", "Borrar") + $" slot {PendingSlot + 1}?",
+            Pane.ResumeOffer => Pick("Continuar o jogo?", "Continue game?", "¿Continuar la partida?"),
             Pane.SlotPicker => _slotPickMode switch
             {
-                SlotPickMode.Save => "Gravar em qual slot?",
-                SlotPickMode.Load => "Carregar slot",
-                SlotPickMode.Delete => "Apagar slot",
-                SlotPickMode.Leave => "Gravar slot antes de sair",
+                SlotPickMode.Save => UiStrings.PauseSaveSlot,
+                SlotPickMode.Load => UiStrings.PauseLoadSlot,
+                SlotPickMode.Delete => UiStrings.PauseDeleteSlot,
+                SlotPickMode.Leave => Pick("Salvar antes de sair", "Save before leaving", "Guardar antes de salir"),
                 _ => "Slots",
             },
             Pane.Main => UiLocale.Pick("Jogo pausado", "Game paused", "Juego en pausa"),
             _ => UiStrings.PaneMenu,
         };
 
+        _hint.Text = "";
         switch (_pane)
         {
             case Pane.Main:
@@ -504,32 +480,27 @@ internal sealed class InGameMenuView
                 AddRow(RowText(UiStrings.Back));
                 break;
             case Pane.ConfirmLeave:
-                AddRow(RowText(_canSaveState ? "Gravar em slot e sair" : "Gravar em slot e sair (indisponivel)"));
-                AddRow(RowText("Sair sem gravar estado"));
-                AddRow(RowText("Cancelar"));
-                _hint.Text = "Memory card continua automatica.";
+                AddRow(RowText(_canSaveState ? Pick("Salvar e sair", "Save and leave", "Guardar y salir") : UiStrings.PauseSaveSlotNo));
+                AddRow(RowText(Pick("Sair sem salvar", "Leave without saving", "Salir sin guardar")));
+                AddRow(RowText(UiStrings.Cancel));
+                _hint.Text = Pick("O cartão de memória continua automático.", "Memory card saves remain automatic.",
+                    "La tarjeta de memoria sigue siendo automática.");
                 break;
             case Pane.ConfirmLoad:
-                AddRow(RowText("Sim — perde o progresso actual"));
-                AddRow(RowText("Nao"));
-                break;
             case Pane.ConfirmOverwrite:
-                AddRow(RowText("Sim — substituir"));
-                AddRow(RowText("Nao"));
-                break;
             case Pane.ConfirmDelete:
-                AddRow(RowText("Sim — apagar"));
-                AddRow(RowText("Nao"));
+                _hint.Text = _pane == Pane.ConfirmLoad
+                    ? Pick("O progresso atual será perdido.", "Current progress will be lost.", "Se perderá el progreso actual.")
+                    : Pick("Esta ação é irreversível.", "This cannot be undone.", "Esta acción es irreversible.");
+                AddRow(RowText(UiStrings.Yes));
+                AddRow(RowText(UiStrings.Cancel));
                 break;
             case Pane.ResumeOffer:
             {
                 var slot = GameSaveStateStore.GetResumeSlot(_gamePath);
-                var line = slot >= 0
-                    ? $"Continuar slot {slot + 1}"
-                    : "Continuar do save";
-                AddRow(RowText(line));
-                AddRow(RowText("Escolher slot"));
-                AddRow(RowText("Comecar do zero"));
+                AddRow(RowText(UiStrings.PauseResume + (slot >= 0 ? $" · Slot {slot + 1}" : "")));
+                AddRow(RowText(Pick("Escolher slot", "Choose slot", "Elegir slot")));
+                AddRow(RowText(Pick("Começar do zero", "Start new game", "Empezar de cero")));
                 break;
             }
             case Pane.Library:
@@ -561,7 +532,7 @@ internal sealed class InGameMenuView
     {
         _pane = Pane.Main;
         _slotPickMode = SlotPickMode.None;
-        _selected = 0;
+        _selected = _mainSelection;
         RebuildRows();
     }
 
@@ -586,23 +557,6 @@ internal sealed class InGameMenuView
         if (_pane is not (Pane.Video))
             return;
         RebuildRows();
-    }
-
-    private static int ParseSlotLabel(string label)
-    {
-        if (!label.StartsWith("Slot ", StringComparison.Ordinal))
-            return -1;
-        var i = 5;
-        var n = 0;
-        while (i < label.Length && char.IsDigit(label[i]))
-        {
-            n = n * 10 + (label[i] - '0');
-            i++;
-        }
-
-        if (n is < 1 or > GameSaveStateStore.SlotCount)
-            return -1;
-        return n - 1;
     }
 
     private TextLabel RowText(string text) => new()
@@ -676,7 +630,6 @@ internal enum MenuAction
     LoadStateFromSlot,
     DeleteStateSlot,
     LeaveWithoutSaveState,
-    CancelDestructive,
     ResumeFromState,
     StartWithoutState,
 }
