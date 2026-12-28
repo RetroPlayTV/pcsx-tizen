@@ -39,6 +39,8 @@ internal static class EvdevPad
         internal byte[]? AxisMap;
         internal bool HasDigitalL2;
         internal bool HasDigitalR2;
+        internal bool CompensatePulses;
+        internal JoydevPulseFilter Vertical, RightTrigger;
         internal readonly Dictionary<int, AxisRange> AbsInfo = new();
         internal readonly Dictionary<int, short> JsTriggerNeutral = new();
     }
@@ -130,6 +132,14 @@ internal static class EvdevPad
             for (var i = devices.Count - 1; i >= 0; i--)
             {
                 var device = devices[i];
+                if (device.CompensatePulses)
+                {
+                    var now = Environment.TickCount64;
+                    if (device.Vertical.ReleaseDue(now))
+                        PublishVertical(device, 0, false);
+                    if (device.RightTrigger.ReleaseDue(now))
+                        PadState.SetButton(device.Player, PadState.R2, false);
+                }
                 int count;
                 try
                 {
@@ -314,6 +324,7 @@ internal static class EvdevPad
             Path = path,
             Identity = path + "_" + jsName,
             Virtual = isVirtual,
+            CompensatePulses = jsName == "Microsoft_X-Box_360_pad",
             Mapped = HasMappedButton(buttonMap, ControllerInputMap.BtnSouth) &&
                      HasMappedButton(buttonMap, ControllerInputMap.BtnEast),
             SwapXY = JoydevPortPlanner.SwapFaceButtons(jsName, buttonMap),
@@ -422,6 +433,13 @@ internal static class EvdevPad
             if (js[i].Player == plan[i])
                 continue;
             changed = true;
+            // A pending neutral belongs to the original device, not its next port.
+            if (js[i].CompensatePulses)
+            {
+                PublishVertical(js[i], 0, true);
+                js[i].Vertical = default;
+                js[i].RightTrigger = default;
+            }
             if (js[i].Player >= 0)
             {
                 PadState.ClearEvdevPort(js[i].Player);
@@ -755,9 +773,9 @@ internal static class EvdevPad
             case ControllerInputMap.Axis.DpadY:
             {
                 var y = NormalizeHatAxis(value, range, fromJs);
-                if (fromJs) Directions.ObserveHat(device.Identity, false, y, isInitial);
-                PadState.SetAxisDirection(device.Player, PadState.Up, y < -11000);
-                PadState.SetAxisDirection(device.Player, PadState.Down, y > 11000);
+                var direction = y < -11000 ? -1 : y > 11000 ? 1 : 0;
+                if (!device.CompensatePulses || device.Vertical.Observe(direction, Environment.TickCount64, isInitial))
+                    PublishVertical(device, y, isInitial);
                 break;
             }
             case ControllerInputMap.Axis.LeftTrigger:
@@ -766,9 +784,20 @@ internal static class EvdevPad
                 break;
             case ControllerInputMap.Axis.RightTrigger:
                 if (!device.HasDigitalR2)
-                    PadState.SetButton(device.Player, PadState.R2, IsTriggerDown(value, range, fromJs, device, absCode, isInitial));
+                {
+                    var down = IsTriggerDown(value, range, fromJs, device, absCode, isInitial);
+                    if (!device.CompensatePulses || device.RightTrigger.ObserveTrigger(value, down, Environment.TickCount64, isInitial))
+                        PadState.SetButton(device.Player, PadState.R2, down);
+                }
                 break;
         }
+    }
+
+    private static void PublishVertical(Device device, short y, bool initial)
+    {
+        if (device.IsJs) Directions.ObserveHat(device.Identity, false, y, initial);
+        PadState.SetAxisDirection(device.Player, PadState.Up, y < -11000);
+        PadState.SetAxisDirection(device.Player, PadState.Down, y > 11000);
     }
 
     private static void ApplyStickAxis(int player, bool leftStick, bool xAxis, short value)

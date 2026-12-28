@@ -21,6 +21,7 @@
     <Compile Include="../../tizen/dotnet-host/PadState.cs" Link="src/PadState.cs" />
     <Compile Include="../../tizen/dotnet-host/LinuxDirectionRouter.cs" Link="src/LinuxDirectionRouter.cs" />
     <Compile Include="../../tizen/dotnet-host/JoydevPortPlanner.cs" Link="src/JoydevPortPlanner.cs" />
+    <Compile Include="../../tizen/dotnet-host/JoydevPulseFilter.cs" Link="src/JoydevPulseFilter.cs" />
     <Compile Include="../../tizen/dotnet-host/PadInputTrace.cs" Link="src/PadInputTrace.cs" />
     <Compile Include="../../tizen/dotnet-host/PadInputTelemetry.cs" Link="src/PadInputTelemetry.cs" />
     <Compile Include="../../tizen/dotnet-host/ControllerInputMap.cs" Link="src/ControllerInputMap.cs" />

@@ -17,8 +17,8 @@ internal enum UiNavDir
 internal static class TvUiNav
 {
     // Monotonic deadlines keep both 16 and 50 ms UI timers on the same cadence.
-    internal const int FirstDelayMs = 350;
-    internal const int RepeatMs = 100;
+    internal const int FirstDelayMs = 550;
+    internal const int RepeatMs = 250;
     internal static bool Tick(ref int due, ref UiNavDir last, UiNavDir dir, int now)
     {
         if (dir == UiNavDir.None)

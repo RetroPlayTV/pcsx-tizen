@@ -170,13 +170,17 @@ public sealed class CadenceTests
         var last = UiNavDir.None;
         bool Step(int t) => TvUiNav.Tick(ref due, ref last, UiNavDir.Down, t);
         Assert.True(Step(0));
-        Assert.False(Step(349));
-        Assert.True(Step(372));
-        Assert.False(Step(449));
-        Assert.True(Step(451));
-        Assert.True(Step(996));
-        Assert.False(Step(997));
-        Assert.True(TvUiNav.Tick(ref due, ref last, UiNavDir.Up, 998));
+        Assert.False(Step(549));
+        Assert.True(Step(550));
+        Assert.False(Step(799));
+        Assert.True(Step(822));
+        Assert.False(Step(1049));
+        Assert.True(Step(1050));
+        Assert.True(Step(1996));
+        Assert.False(Step(1997));
+        Assert.True(TvUiNav.Tick(ref due, ref last, UiNavDir.Up, 1998));
+        Assert.False(TvUiNav.Tick(ref due, ref last, UiNavDir.None, 2000));
+        Assert.True(TvUiNav.Tick(ref due, ref last, UiNavDir.Up, 2010));
     }
 
     [Theory]
