@@ -91,7 +91,7 @@ internal static class RomNetworkSettings
     {
         if (!string.IsNullOrWhiteSpace(_baseUrl))
             return;
-        _baseUrl = "http://127.0.0.1:9090/";
+        _baseUrl = "http://192.168.3.99:9090/";
         if (_mode == RomSourceMode.Local)
             _mode = RomSourceMode.Network;
         Persist();

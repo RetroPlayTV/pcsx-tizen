@@ -61,7 +61,7 @@ internal static class UserConfigStore
         try
         {
             File.WriteAllText(path,
-                "# mode: local | mixed | network\nmode=network\nurl=http://127.0.0.1:9090/\nmount=\n");
+                "# mode: local | mixed | network\nmode=network\nurl=http://192.168.3.99:9090/\nmount=\n");
             HostDiag.Note("network-rom.txt criado");
         }
         catch (Exception ex)
