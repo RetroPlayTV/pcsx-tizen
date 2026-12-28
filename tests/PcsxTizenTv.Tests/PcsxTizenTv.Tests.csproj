@@ -92,6 +92,9 @@
     <Compile Include="../../tizen/dotnet-host/CoverArtLayout.cs" Link="src/CoverArtLayout.cs" />
     <Compile Include="../../tizen/dotnet-host/LibraryEditionPages.cs" Link="src/LibraryEditionPages.cs" />
     <Compile Include="../../tizen/dotnet-host/TvNavigation.cs" Link="src/TvNavigation.cs" />
+    <Compile Include="../../tizen/dotnet-host/InGameMenuView.cs" Link="src/InGameMenuView.cs" />
+    <Compile Include="../../tizen/dotnet-host/GameSaveStateStore.cs" Link="src/GameSaveStateStore.cs" />
+    <Compile Include="../../tizen/dotnet-host/UiTheme.cs" Link="src/UiTheme.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../tizen/dotnet-host/ControllerModes.cs" Link="src/ControllerModes.cs" />
